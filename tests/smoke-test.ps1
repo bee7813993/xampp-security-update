@@ -8,6 +8,7 @@
        -XamppDir を指定したときは、インストール済みのそのフォルダをそのまま使う
     2. -ApplyUpdate を付けたときは、元の MariaDB に確認用のデータを書き込んで（XAMPP と同じく）強制終了させてから、
        update-xampp-php / apache / mariadb / phpmyadmin.ps1 を通常の手順（バックアップと確認つき）で適用する
+       （更新の必要がない部品は、何もせずに終わることを確かめる）
     3. Apache を 127.0.0.1 の別のポート（HTTP と HTTPS）で、MariaDB を 127.0.0.1 の空いているポートで、
        XAMPP コントロールパネルと同じ引数で起動し、次のことを確かめる
        - Apache と PHP のバージョン、SAPI、読み込まれた php.ini と php8ts.dll の場所
@@ -28,8 +29,11 @@
     -XamppDir のときは、そのフォルダの httpd.conf、httpd-ssl.conf の待ち受けポートと phpMyAdmin の接続先ポートを
     書き換え、htdocs に確認用のファイルを置きます。確認専用にインストールしたフォルダで使ってください。
 
+    期待する版（-Expected*）の既定値は、XAMPP 8.2.12 をもとにしたものです。XAMPP 8.5.13 をもとにしたものは、
+    -ExpectedVersion 8.5.13 -ExpectedMariaDbVersion 10.11.20 のように指定してください。
+
 .EXAMPLE
-    .\tests\smoke-test.ps1 -Zip .\dist\xampp-windows-x64-8.2.12-0-VS16-php8.2.35-apache2.4.69-mariadb11.4.13-pma5.2.3.zip
+    .\tests\smoke-test.ps1 -Zip .\dist\xampp-windows-x64-8.2.12-0-VS16-php8.2.36-apache2.4.72-mariadb11.4.14-pma5.2.3.zip
 
 .EXAMPLE
     .\tests\smoke-test.ps1 -Zip .\downloads\xampp-windows-x64-8.2.12-0-VS16.zip -ApplyUpdate
@@ -42,12 +46,12 @@ param(
     [string]$Zip,
     [string]$XamppDir,
     [switch]$ApplyUpdate,
-    [string]$ExpectedVersion = '8.2.35',
-    [string]$ExpectedApacheVersion = '2.4.69',
-    [string]$ExpectedMariaDbVersion = '11.4.13',
+    [string]$ExpectedVersion = '8.2.36',
+    [string]$ExpectedApacheVersion = '2.4.72',
+    [string]$ExpectedMariaDbVersion = '11.4.14',
     [string]$ExpectedPhpMyAdminVersion = '5.2.3',
     [string]$ExpectedArchiveTarVersion = '1.6.0',
-    [string]$ExpectedCaBundleSha256 = '796F1389BFEA13C0ED78F663B765BAAFF54A508E5483786BD6ECE73C5E3E3CBE',
+    [string]$ExpectedCaBundleSha256 = 'E356A5219F234DA64B8589947E3A6F1ED9FC0906358C8D354D804BF3C0FF2F12',
     [int]$Port = 8080,
     [int]$SslPort = 8443,
     [string]$WorkDir,
@@ -70,6 +74,10 @@ $tar = Join-Path (Get-SystemDir) 'tar.exe'
 $curl = Join-Path (Get-SystemDir) 'curl.exe'
 $results = New-Object 'System.Collections.Generic.List[object]'
 $UpdateScripts = 'php', 'apache', 'mariadb', 'phpmyadmin'
+# 各スクリプトのバックアップのフォルダ名の始まり（<名前>_backup_<版>_<日時>）
+$BackupPrefix = @{ php = 'php'; apache = 'apache'; mariadb = 'mysql'; phpmyadmin = 'phpMyAdmin' }
+# -ApplyUpdate で更新した部品（バックアップのフォルダ名の始まり。更新した順）
+$updated = @()
 
 function Add-Result([string]$Name, [bool]$Ok, [string]$Detail) {
     $mark = 'NG'
@@ -237,6 +245,8 @@ $dbPort = 0
 $root = $null
 $before = $null
 $seeded = $false
+$pmaConfig = $null
+$pmaConfigOriginal = $null
 try {
     if (Test-Path -LiteralPath $WorkDir) {
         Remove-Item -LiteralPath $WorkDir -Recurse -Force
@@ -294,6 +304,11 @@ try {
             Write-Host "==> update-xampp-$name.ps1 を適用"
             $update = & (Join-Path $repoRoot "update-xampp-$name.ps1") -XamppDir $root -DownloadDir $downloads -Yes -PassThru
             $exitCode = $LASTEXITCODE
+            if ($exitCode -eq 0 -and -not $update) {
+                # 更新の必要がない部品（すでに新しい版など）は、何も変えずに終わる
+                Add-Result "update-xampp-$name.ps1" $true '更新の必要なし'
+                continue
+            }
             $ok = ($exitCode -eq 0) -and $update -and $update.Backup -and (Test-Path -LiteralPath $update.Backup)
             $detail = "終了コード $exitCode"
             if ($update) {
@@ -303,6 +318,7 @@ try {
             if (-not $ok) {
                 throw "update-xampp-$name.ps1 が失敗しました。"
             }
+            $updated += $BackupPrefix[$name]
         }
     }
 
@@ -321,8 +337,10 @@ try {
         throw 'httpd.conf の Listen を変更できませんでした。'
     }
     if ($hasMariaDb -and $hasPhpMyAdmin) {
-        # phpMyAdmin の接続先を、確認用に起動する MariaDB のポートにする
-        Edit-TextFile (Join-Path $root 'phpMyAdmin\config.inc.php') {
+        # phpMyAdmin の接続先を、確認用に起動する MariaDB のポートにする（終わったら元に戻す）
+        $pmaConfig = Join-Path $root 'phpMyAdmin\config.inc.php'
+        $pmaConfigOriginal = [IO.File]::ReadAllBytes($pmaConfig)
+        Edit-TextFile $pmaConfig {
             param($text)
             $line = "`$cfg['Servers'][`$i]['port'] = '$dbPort';`r`n"
             $at = $text.LastIndexOf('?>')
@@ -415,6 +433,25 @@ header('Content-Type: application/json');
 echo json_encode(array('ok' => $ok, 'notices' => $notices));
 '@
 
+    # Apache のエラーログ（httpd.conf の ErrorLog。XAMPP 8.2.12 は logs/error.log、8.5.13 は logs/error_log）。
+    # インストール済みのフォルダでは前の起動の記録が残っているので、今回の起動で増えた分だけを見る
+    $errorLog = Join-Path $root 'apache\logs\error.log'
+    $errorLogLine = Select-String -LiteralPath (Join-Path $root 'apache\conf\httpd.conf') -Pattern '^\s*ErrorLog\s+"?([^"\s]+)"?' | Select-Object -First 1
+    if ($errorLogLine) {
+        $value = $errorLogLine.Matches[0].Groups[1].Value -replace '/', '\'
+        if ($value -notmatch '^([A-Za-z]:)?\\') {
+            $errorLog = Join-Path $root "apache\$value"
+        } elseif ($value -match '^\\') {
+            $errorLog = (Split-Path -Qualifier $root) + $value
+        } else {
+            $errorLog = $value
+        }
+    }
+    $errorLogOffset = 0
+    if (Test-Path -LiteralPath $errorLog) {
+        $errorLogOffset = (Get-Item -LiteralPath $errorLog).Length
+    }
+
     Write-Host '==> Apache を起動'
     $httpd = Start-Process -FilePath (Join-Path $root 'apache\bin\httpd.exe') -WorkingDirectory $root -WindowStyle Hidden -PassThru
     $probe = $null
@@ -425,12 +462,8 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
             break
         }
     }
-    $errorLog = Join-Path $root 'apache\logs\error.log'
     if (-not $probe -or $probe.Status -ne '200') {
-        $tail = ''
-        if (Test-Path -LiteralPath $errorLog) {
-            $tail = (Get-Content -LiteralPath $errorLog -Tail 20) -join "`n"
-        }
+        $tail = ((Read-LogSince $errorLog $errorLogOffset) -split "`r?`n" | Select-Object -Last 20) -join "`n"
         throw "Apache が応答しません。`n$tail"
     }
 
@@ -517,14 +550,17 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
 
     # 起動時のエラーは、このあとの memory_limit の確認で出るエラーと混ざらないよう先に見る
     $startup = @()
-    if (Test-Path -LiteralPath $errorLog) {
-        $startup = @(Select-String -LiteralPath $errorLog -Pattern 'PHP (Warning|Fatal|Startup)|Unable to load|AH0\d+: .*(error|fail)' | ForEach-Object { $_.Line.Trim() })
+    $logExists = Test-Path -LiteralPath $errorLog
+    if ($logExists) {
+        $startup = @((Read-LogSince $errorLog $errorLogOffset) -split "`r?`n" | Where-Object { $_ -match 'PHP (Warning|Fatal|Startup)|Unable to load|AH0\d+: .*(error|fail)' } | ForEach-Object { $_.Trim() })
     }
-    $startupDetail = 'なし'
-    if ($startup.Count -gt 0) {
+    $startupDetail = 'なし（{0}）' -f (Split-Path -Leaf $errorLog)
+    if (-not $logExists) {
+        $startupDetail = "ログがありません: $errorLog"
+    } elseif ($startup.Count -gt 0) {
         $startupDetail = $startup[0]
     }
-    Add-Result 'Apache の error.log に起動時のエラー' ($startup.Count -eq 0) $startupDetail
+    Add-Result 'Apache の error.log に起動時のエラー' ($logExists -and $startup.Count -eq 0) $startupDetail
 
     $secure = Invoke-Http "https://127.0.0.1:$SslPort/__smoke.php" @('-k')
     $secureOk = $false
@@ -580,7 +616,7 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
         }
         Start-Sleep -Milliseconds 500
     }
-    $restarted = [bool](Select-String -LiteralPath $errorLog -Pattern 'exited with status 137' -Quiet)
+    $restarted = (Read-LogSince $errorLog $errorLogOffset) -match 'exited with status 137'
     $bigDetail = 'HTTP {0}、Allowed memory size のエラー: {1}、子プロセスの再起動: {2}、応答まで {3:N1} 秒' -f ($big.Status -replace '\s+', ' '), ($big.Body -match 'Allowed memory size'), $restarted, $watch.Elapsed.TotalSeconds
     Add-Result 'memory_limit を大きく超える確保のあとの応答' $recovered $bigDetail
 
@@ -628,6 +664,10 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
     if ($mariadb -and -not $mariadb.HasExited) {
         Stop-ProcessTree $mariadb
     }
+    # 確認のために書き換えた phpMyAdmin の設定を元に戻す（更新しなかった部品の比べ合わせで、差分にならないように）
+    if ($pmaConfigOriginal -and (Test-Path -LiteralPath $pmaConfig)) {
+        [IO.File]::WriteAllBytes($pmaConfig, $pmaConfigOriginal)
+    }
 }
 
 if ($before) {
@@ -636,9 +676,12 @@ if ($before) {
     Write-Host '==> update-xampp.bat -Restore'
     $restore = Invoke-Native 'cmd.exe' @('/d', '/c', "echo.| `"$repoRoot\update-xampp.bat`" -XamppDir `"$root`" -Restore -Yes")
     $order = @([regex]::Matches($restore.Output, '元に戻す: .*\\(\w+)_backup_') | ForEach-Object { $_.Groups[1].Value })
+    # 更新したものだけを、更新と逆の順に戻す
+    $expectedOrder = @($updated)
+    [array]::Reverse($expectedOrder)
     $now = Get-Snapshot $root
     $diff = @(@($before.Keys) + @($now.Keys) | Select-Object -Unique | Where-Object { $before[$_] -ne $now[$_] })
-    $restoreOk = ($restore.ExitCode -eq 0) -and (($order -join ',') -eq 'phpMyAdmin,mysql,apache,php') -and ($diff.Count -eq 0)
+    $restoreOk = ($restore.ExitCode -eq 0) -and (($order -join ',') -eq ($expectedOrder -join ',')) -and ($diff.Count -eq 0)
     $restoreDetail = '終了コード {0}、戻した順 {1}、比べたファイル {2} 個、差分 {3} 個' -f $restore.ExitCode, ($order -join ' → '), $before.Count, $diff.Count
     if ($diff.Count -gt 0) {
         $restoreDetail += '（' + (($diff | Select-Object -First 5) -join ', ') + '）'

@@ -10,17 +10,25 @@
     3. tests\smoke-test.ps1 -XamppDir -ExpectHardened で Apache を一時的に起動して確かめる
     4. アンインストールし、インストールしたファイルが消え、MySQL のデータが残ることを確かめる
 
+    期待する版（-Expected*）の既定値は、XAMPP 8.2.12 版のものです。8.5.13 版は
+    -ExpectedVersion 8.5.13 -ExpectedMariaDbVersion 10.11.20 のように指定してください。
+
 .EXAMPLE
-    .\tests\installer-test.ps1 -Setup .\dist\xampp-8.2.12-php8.2.35-apache2.4.69-setup.exe
+    .\tests\installer-test.ps1 -Setup .\dist\xampp-8.2.12-php8.2.36-apache2.4.72-mariadb11.4.14-setup.exe
+
+.EXAMPLE
+    .\tests\installer-test.ps1 -Setup .\dist\xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe -ExpectedVersion 8.5.13 -ExpectedMariaDbVersion 10.11.20
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
     [string]$InstallDir,
-    [string]$ExpectedVersion = '8.2.35',
-    [string]$ExpectedApacheVersion = '2.4.69',
+    [string]$ExpectedVersion = '8.2.36',
+    [string]$ExpectedApacheVersion = '2.4.72',
+    [string]$ExpectedMariaDbVersion = '11.4.14',
+    [string]$ExpectedPhpMyAdminVersion = '5.2.3',
     [string]$ExpectedArchiveTarVersion = '1.6.0',
-    [string]$ExpectedCaBundleSha256 = '796F1389BFEA13C0ED78F663B765BAAFF54A508E5483786BD6ECE73C5E3E3CBE',
+    [string]$ExpectedCaBundleSha256 = 'E356A5219F234DA64B8589947E3A6F1ED9FC0906358C8D354D804BF3C0FF2F12',
     [switch]$Keep
 )
 
@@ -32,8 +40,15 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $repoRoot 'xampp-update-common.ps1')
 # Windows PowerShell 5.1 を -File で起動すると param の既定値では $PSScriptRoot が空なので、ここで決める
 if (-not $InstallDir) { $InstallDir = Join-Path $repoRoot 'work\installtest\xampp' }
-$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{BB7364E5-EE3F-4445-8B9B-B8B60ACC0445}_is1'
 $results = New-Object 'System.Collections.Generic.List[object]'
+
+# このフォルダにインストールしたときのアンインストール情報（Inno Setup の <AppId>_is1。AppId は XAMPP の版ごとに違う）
+function Get-UninstallKey([string]$Dir) {
+    $target = $Dir.TrimEnd('\') + '\'
+    @(Get-ChildItem -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Where-Object {
+        $_.PSChildName -like '*_is1' -and [string]$_.GetValue('InstallLocation') -eq $target
+    } | ForEach-Object { $_.PSPath })
+}
 
 function Add-Result([string]$Name, [bool]$Ok, [string]$Detail) {
     $mark = 'NG'
@@ -90,7 +105,7 @@ try {
     Add-Result '入るべきもの' ($missing.Count -eq 0) $(if ($missing.Count) { 'ありません: ' + ($missing -join ', ') } else { "$($present.Count) 項目すべてあり" })
 
     $absent = 'perl', 'tomcat', 'FileZillaFTP', 'MercuryMail', 'webalizer', 'sendmail', 'catalina_start.bat', 'filezilla_start.bat',
-        'mercury_start.bat', 'php\glib-2.dll', 'php\libenchant2.dll', 'php\ext\php_enchant.dll', 'php\lib\enchant'
+        'mercury_start.bat', 'php\glib-2.dll', 'php\libenchant2.dll', 'php\ext\php_enchant.dll', 'php\lib\enchant', 'php\windowsXamppPhp'
     $found = @($absent | Where-Object { Test-Path -LiteralPath (Join-Path $InstallDir $_) })
     Add-Result '入らないもの' ($found.Count -eq 0) $(if ($found.Count) { '残っています: ' + ($found -join ', ') } else { "$($absent.Count) 項目すべてなし" })
 
@@ -162,16 +177,20 @@ try {
         if ($text -match 'Public-Key:\s*\((\d+)') {
             $bits = [int]$Matches[1]
         }
-        $stageKey = Join-Path $repoRoot 'work\stage\xampp\apache\conf\ssl.key\server.key'
-        $unique = -not (Test-Path -LiteralPath $stageKey) -or -not (Test-SameFile $key $stageKey)
+        # build-package.ps1 の作業フォルダ（work\stage-<版>）にある鍵と同じものが入っていないか
+        $stageKeys = @(Get-ChildItem -Path (Join-Path $repoRoot 'work\stage*\xampp\apache\conf\ssl.key\server.key') -ErrorAction SilentlyContinue)
+        $unique = @($stageKeys | Where-Object { Test-SameFile $key $_.FullName }).Count -eq 0
         $certOk = ($bits -ge 2048) -and ($text -match 'CN\s*=\s*localhost') -and $unique
         $certDetail = 'RSA {0} ビット、CN=localhost: {1}、ビルド時の鍵と別: {2}' -f $bits, ($text -match 'CN\s*=\s*localhost'), $unique
     }
     Add-Result 'HTTPS 用の証明書' $certOk $certDetail
-    Add-Result 'アンインストール情報の登録' (Test-Path -LiteralPath $UninstallKey) $UninstallKey
+    $uninstallKeys = @(Get-UninstallKey $InstallDir)
+    Add-Result 'アンインストール情報の登録' ($uninstallKeys.Count -eq 1) $(if ($uninstallKeys.Count) { ($uninstallKeys | ForEach-Object { $_ -replace '^.*::', '' }) -join ', ' } else { '見つかりません' })
 
     Write-Host '==> tests\smoke-test.ps1 -XamppDir'
-    $smoke = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'smoke-test.ps1'), '-XamppDir', $InstallDir, '-ExpectHardened')
+    $smoke = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'smoke-test.ps1'), '-XamppDir', $InstallDir, '-ExpectHardened',
+        '-ExpectedVersion', $ExpectedVersion, '-ExpectedApacheVersion', $ExpectedApacheVersion, '-ExpectedMariaDbVersion', $ExpectedMariaDbVersion,
+        '-ExpectedPhpMyAdminVersion', $ExpectedPhpMyAdminVersion, '-ExpectedArchiveTarVersion', $ExpectedArchiveTarVersion, '-ExpectedCaBundleSha256', $ExpectedCaBundleSha256)
     $smoke.Output -split "`n" | Where-Object { $_ -match '^\s+\[(OK|NG)\]' } | ForEach-Object { Write-Host "  $_" }
     $summary = @($smoke.Output -split "`n" | Where-Object { $_ -match '項目' } | Select-Object -Last 1)
     Add-Result 'Apache を起動しての確認' ($smoke.ExitCode -eq 0) ([string]($summary -join ''))
@@ -190,7 +209,7 @@ try {
     $removed = Invoke-Uninstall $InstallDir
     $leftover = @('xampp-control.exe', 'php\php8ts.dll', 'apache\bin\httpd.exe', 'apache\conf\ssl.key\server.key' | Where-Object { Test-Path -LiteralPath (Join-Path $InstallDir $_) })
     $dataKept = Test-Path -LiteralPath (Join-Path $InstallDir 'mysql\data')
-    Add-Result 'アンインストール' ($removed -and $leftover.Count -eq 0 -and -not (Test-Path -LiteralPath $UninstallKey)) $(if ($leftover.Count) { '残っています: ' + ($leftover -join ', ') } else { 'インストールしたファイルとアンインストール情報が消えた' })
+    Add-Result 'アンインストール' ($removed -and $leftover.Count -eq 0 -and @(Get-UninstallKey $InstallDir).Count -eq 0) $(if ($leftover.Count) { '残っています: ' + ($leftover -join ', ') } else { 'インストールしたファイルとアンインストール情報が消えた' })
     Add-Result 'MySQL のデータは残す' $dataKept 'mysql\data'
 } catch {
     Add-Result '実行' $false $_.Exception.Message
