@@ -1,19 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の PHP を、PHP2Shell（CVE-2026-109618 / CVE-2026-109619）を修正した公式の PHP 8.2.35 に入れ替えます。
+    XAMPP for Windows の PHP を、脆弱性を修正した公式の PHP（8.2 系は 8.2.36、8.5 系は 8.5.13）に入れ替えます。
 
 .DESCRIPTION
     php.net が配布している公式の Windows 版 PHP（スレッドセーフ版、x64）を用意して SHA-256 を照合し、
     XAMPP の php フォルダに上書きします。php.ini や PEAR など、XAMPP 独自のファイルはそのまま残ります。
 
+      - PHP 8.2 系（XAMPP 8.2.x）は 8.2.36 にする。8.2.35 より前は 2026 年 10 月の PHP2Shell
+        （CVE-2026-109618 / CVE-2026-109619）の、8.2.36 より前は 11 月の 13 件（CVE-2026-129496 など）の影響を受ける
+      - PHP 8.5 系（XAMPP 8.5.x）は 8.5.13 にする
+      - PHP 8.3 / 8.4 系は入れ替えない。2026 年 11 月の修正版（8.3.37 / 8.4.28）以降なら下の追加の更新だけを行い、
+        それより古ければ止まる（公式の XAMPP の最新版に更新してください）
+
     XAMPP は、Apache から PHP の拡張を読み込めるよう、拡張が使う DLL の一部（ICU、libssh2 など）を
-    apache\bin にもコピーしています。このコピーを新しい PHP のものに更新し、新しい PHP で増えた依存 DLL
-    （PHP 8.2.35 の curl 拡張が使う brotlidec.dll など）を apache\bin に追加します。
+    apache\bin にもコピーしています。このコピーを新しい PHP のものに更新し、apache\bin に足りない依存 DLL
+    （curl 拡張が使う brotlidec.dll など）を追加します。
 
     あわせて、XAMPP に同梱の古いものを 2 つ更新します。
       - PEAR の Archive_Tar（php\pear）を 1.6.0 にする。XAMPP 8.2.12 の 1.4.0 には CVE-2020-36193 などの脆弱性がある
       - PHP が外部サイトの証明書の検証に使う CA バンドル（apache\bin\curl-ca-bundle.crt）を、curl.se の新しいものにする。
-        XAMPP の元のものから変わっている（自分で CA を足した）場合は置き換えない
+        XAMPP に同梱のもの（と、このスクリプトの以前の版が入れたもの）から変わっている（自分で CA を足した）場合は置き換えない
 
       1. XAMPP のフォルダと、いまの PHP のバージョンを確認する
       2. Apache や PHP が動いていないことを確認する
@@ -24,14 +30,15 @@
       7. php.ini の session.upload_progress.enabled を Off にする（-NoHarden で省略）
       8. php.exe と httpd.exe -t で起動できることを確認する
 
-    PHP がすでに 8.2.35 の場合は、apache\bin に足りない依存 DLL の追加と、Archive_Tar・CA バンドルの更新だけを
-    （必要なときに、php フォルダをバックアップしてから）行います。
+    PHP がすでに入れ替え後の版（または 8.3 / 8.4 系の修正版）の場合は、apache\bin に足りない依存 DLL の追加と、
+    Archive_Tar・CA バンドルの更新だけを（必要なときに、php フォルダをバックアップしてから）行います。
 
 .PARAMETER XamppDir
     XAMPP のフォルダ。省略すると C:\xampp を使い、なければ各ドライブ直下の \xampp を探します。
 
 .PARAMETER PhpZip
-    手元にある公式の zip。省略すると、このスクリプトと同じフォルダにある zip を使い、なければ php.net から取得します。
+    手元にある公式の zip（入れ替え後の版のもの）。省略すると、このスクリプトと同じフォルダにある zip を使い、
+    なければ php.net から取得します。
 
 .PARAMETER DownloadDir
     ダウンロードした zip の置き場所。既定は %TEMP%\xampp-security-update です。
@@ -46,7 +53,7 @@
     確認の問い合わせを省略します。
 
 .PARAMETER Force
-    PHP のバージョン系列が違う場合や、動作中のプロセスがある場合でも続行します。
+    PHP がすでに入れ替え後の版でも入れ替え直します。動作中のプロセスがある場合でも続行します。
 
 .PARAMETER Staging
     XAMPP 一式の zip を組み立てるときに使います（build-package.ps1 から呼ばれます）。
@@ -82,17 +89,36 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'xampp-update-common.ps1')
 
-# 入れ替え先の PHP。SHA-256 は php.net の releases.json で公開されている値。
-$Release = @{
-    Version = '8.2.35'
-    File    = 'php-8.2.35-Win32-vs16-x64.zip'
-    Sha256  = 'cfa6000be835931961e40740bd3b51111700061d6655ddbfe5a2125807947457'
-    Urls    = @(
-        'https://downloads.php.net/~windows/releases/php-8.2.35-Win32-vs16-x64.zip'
-        'https://downloads.php.net/~windows/releases/archives/php-8.2.35-Win32-vs16-x64.zip'
-    )
-    Fixes   = 'CVE-2026-109618, CVE-2026-109619'
+# 入れ替え先の PHP（系列ごと）。SHA-256 は php.net の releases.json で公開されている値。
+$Releases = @{
+    '8.2' = @{
+        Version = '8.2.36'
+        File    = 'php-8.2.36-Win32-vs16-x64.zip'
+        Sha256  = '324a5d297a82e2d8f3748c8a30b61247cb70fa1fc54927f6ccb5d9272ee437f7'
+        Urls    = @(
+            'https://downloads.php.net/~windows/releases/php-8.2.36-Win32-vs16-x64.zip'
+            'https://downloads.php.net/~windows/releases/archives/php-8.2.36-Win32-vs16-x64.zip'
+        )
+        Fixes   = 'CVE-2026-109618、CVE-2026-109619、CVE-2026-129496 など'
+    }
+    '8.5' = @{
+        Version = '8.5.13'
+        File    = 'php-8.5.13-Win32-vs17-x64.zip'
+        Sha256  = '792fe1553895ee98f9bc3c9d50c539910f7d0066676a6523207ca91429d4d475'
+        Urls    = @(
+            'https://downloads.php.net/~windows/releases/php-8.5.13-Win32-vs17-x64.zip'
+            'https://downloads.php.net/~windows/releases/archives/php-8.5.13-Win32-vs17-x64.zip'
+        )
+        Fixes   = 'CVE-2026-129474、CVE-2026-129496 など'
+    }
 }
+# 入れ替えない系列で、2026 年 11 月の脆弱性が修正された最初の版
+$FixedVersions = @{
+    '8.3' = '8.3.37'
+    '8.4' = '8.4.28'
+}
+# 入れ替え先（Invoke-Update が、いまの PHP の系列から決める）
+$Release = $null
 $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 # バックアップの中で、apache\bin から退避したファイルと追加した DLL の一覧を置くフォルダ
 $ApacheBackupName = '_apache_bin'
@@ -108,14 +134,24 @@ $ArchiveTar = @{
     Urls    = @('https://download.pear.php.net/package/Archive_Tar-1.6.0.tgz')
 }
 # php.ini の curl.cainfo と openssl.cafile が指す CA バンドル。curl.se が Mozilla のデータから作っているもので、
-# SHA-256 は curl.se が公開している値。Original は XAMPP 8.2.12 に同梱の 2022-04-26 版の SHA-256（これだけを置き換える）。
+# SHA-256 は curl.se が公開している値。Known は、XAMPP に同梱のものと、このスクリプトの以前の版が入れたものの
+# SHA-256 と、Mozilla のデータの日付（これらだけを置き換え、自分で CA を足したものなどは置き換えない）。
 $CaBundle = @{
-    Version  = '2026-10-20'
-    File     = 'cacert-2026-10-20.pem'
-    Sha256   = '796F1389BFEA13C0ED78F663B765BAAFF54A508E5483786BD6ECE73C5E3E3CBE'
-    Urls     = @('https://curl.se/ca/cacert-2026-10-20.pem')
-    Name     = 'curl-ca-bundle.crt'
-    Original = '08DF40E8F528ED283B0E480BA4BCDBFDD2FDCF695A7ADA1668243072D80F8B6F'
+    Version = '2026-12-03'
+    File    = 'cacert-2026-12-03.pem'
+    Sha256  = 'E356A5219F234DA64B8589947E3A6F1ED9FC0906358C8D354D804BF3C0FF2F12'
+    Urls    = @('https://curl.se/ca/cacert-2026-12-03.pem')
+    Name    = 'curl-ca-bundle.crt'
+    Known   = @{
+        '08DF40E8F528ED283B0E480BA4BCDBFDD2FDCF695A7ADA1668243072D80F8B6F' = '2022-04-26'  # XAMPP 8.2.12
+        '427C064216761A1E72A8B30F0D954D08CB6E4435A82091FB865AFD20C8497285' = '2026-11-05'  # XAMPP 8.5.13（curl.se の 2026-11-05 版）
+        '796F1389BFEA13C0ED78F663B765BAAFF54A508E5483786BD6ECE73C5E3E3CBE' = '2026-10-20'  # このスクリプトの以前の版
+    }
+    # このスクリプト（以前の版を含む）が入れたものの SHA-256。-Restore で、これらのどれかのままなら元に戻す
+    Installed = @(
+        'E356A5219F234DA64B8589947E3A6F1ED9FC0906358C8D354D804BF3C0FF2F12'
+        '796F1389BFEA13C0ED78F663B765BAAFF54A508E5483786BD6ECE73C5E3E3CBE'
+    )
 }
 # PEAR の登録情報（php\pear\.registry\*.reg。PHP の serialize 形式）のバージョン、日時、ファイルの MD5 を書き換える PHP のコード
 $RegistryHelper = @'
@@ -245,11 +281,11 @@ function Restore-ApacheBin([string]$Root, [string]$Backup, [string]$ReplacedPhpD
             Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $apacheBin $file.Name) -Force
         }
     }
-    # CA バンドルは、入れ替えたときのまま（そのあと変更されていない）なら戻す
+    # CA バンドルは、このスクリプトが入れたときのまま（そのあと変更されていない）なら戻す
     $savedCa = Join-Path $saved $CaBundle.Name
     $currentCa = Join-Path $apacheBin $CaBundle.Name
     if ((Test-Path -LiteralPath $savedCa) -and (Test-Path -LiteralPath $currentCa) -and
-        (Get-FileHash -LiteralPath $currentCa -Algorithm SHA256).Hash -eq $CaBundle.Sha256) {
+        $CaBundle.Installed -contains (Get-FileHash -LiteralPath $currentCa -Algorithm SHA256).Hash) {
         Copy-Item -LiteralPath $savedCa -Destination $currentCa -Force
     }
     Remove-Item -LiteralPath $saved -Recurse -Force
@@ -369,20 +405,21 @@ function Update-ArchiveTar([string]$PhpDir, [string]$Tgz) {
     }
 }
 
-# CA バンドルの状態。current（新しいもの）、original（XAMPP の元のもの）、custom（変更されている）、$null（ない）
+# CA バンドルの状態。State は current（新しいもの）、original（XAMPP に同梱のものなど、置き換えてよい古いもの）、
+# custom（変更されている）、$null（ない）。original のときは Date に Mozilla のデータの日付を入れる。
 function Get-CaBundleState([string]$Root) {
     $path = Join-Path $Root "apache\bin\$($CaBundle.Name)"
     if (-not (Test-Path -LiteralPath $path)) {
-        return $null
+        return [pscustomobject]@{ State = $null; Date = $null }
     }
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
     if ($hash -eq $CaBundle.Sha256) {
-        return 'current'
+        return [pscustomobject]@{ State = 'current'; Date = $CaBundle.Version }
     }
-    if ($hash -eq $CaBundle.Original) {
-        return 'original'
+    if ($CaBundle.Known.ContainsKey($hash)) {
+        return [pscustomobject]@{ State = 'original'; Date = $CaBundle.Known[$hash] }
     }
-    return 'custom'
+    return [pscustomobject]@{ State = 'custom'; Date = $null }
 }
 
 # CA バンドルを $Pem にする。$Backup を渡すと、元のものをバックアップの中の apache\bin の退避先に残す。
@@ -400,20 +437,21 @@ function Update-CaBundle([string]$Root, [string]$Pem, [string]$Backup) {
 function Get-ExtraNeed([string]$Root) {
     $from = Get-ArchiveTarVersion (Join-Path $Root 'php')
     $version = ConvertTo-Version $from
-    $state = Get-CaBundleState $Root
-    if ($state -eq 'custom') {
-        Write-Note "apache\bin\$($CaBundle.Name) が XAMPP の元のものから変わっているため、CA バンドルは置き換えません。"
+    $ca = Get-CaBundleState $Root
+    if ($ca.State -eq 'custom') {
+        Write-Note "apache\bin\$($CaBundle.Name) が XAMPP に同梱のものから変わっているため、CA バンドルは置き換えません。"
     }
     return [pscustomobject]@{
         ArchiveTarFrom = $(if ($version -and $version -lt [version]$ArchiveTar.Version) { $from } else { $null })
-        CaBundle       = ($state -eq 'original')
+        CaBundle       = ($ca.State -eq 'original')
+        CaBundleFrom   = $ca.Date
     }
 }
 
 # 更新が必要な Archive_Tar と CA バンドルの配布物を用意する。取得できなかったものは、
 # 組み立て中（-Staging）でなければ注意を出して飛ばす（あとでもう一度実行すると更新する）。
 function Save-ExtraFile($Need) {
-    $files = [pscustomobject]@{ ArchiveTar = $null; ArchiveTarFrom = $Need.ArchiveTarFrom; CaBundle = $null }
+    $files = [pscustomobject]@{ ArchiveTar = $null; ArchiveTarFrom = $Need.ArchiveTarFrom; CaBundle = $null; CaBundleFrom = $Need.CaBundleFrom }
     if (-not $Need.ArchiveTarFrom -and -not $Need.CaBundle) {
         return $files
     }
@@ -452,7 +490,7 @@ function Install-ExtraUpdate([string]$Root, $Files, [string]$Backup) {
         Write-Info "Archive_Tar: $($Files.ArchiveTarFrom) -> $(Get-ArchiveTarVersion $phpDir)"
     }
     if ($Files.CaBundle) {
-        Write-Step "CA バンドルを $($CaBundle.Version) 版に更新"
+        Write-Step "CA バンドルを $($CaBundle.Version) 版に更新（$($Files.CaBundleFrom) 版から）"
         Update-CaBundle $Root $Files.CaBundle $Backup
         Write-Info "apache\bin\$($CaBundle.Name)"
     }
@@ -479,7 +517,7 @@ function Invoke-Repair([string]$Root, [string]$Current) {
         Write-Note "PEAR の Archive_Tar が $($need.ArchiveTarFrom) です（$($ArchiveTar.Version) で脆弱性が修正されています）。"
     }
     if ($need.CaBundle) {
-        Write-Note "CA バンドル（apache\bin\$($CaBundle.Name)）が、XAMPP 8.2.12 に同梱の古いものです。"
+        Write-Note "CA バンドル（apache\bin\$($CaBundle.Name)）が古いもの（Mozilla のデータ $($need.CaBundleFrom) 版）です。"
     }
     if (-not $Staging) {
         Write-Step 'Apache / PHP が止まっていることを確認'
@@ -547,16 +585,28 @@ function Invoke-Update {
         throw "スレッドセーフ版の PHP（php\php8ts.dll）が見つかりません。XAMPP のフォルダか確認してください: $root"
     }
     Write-Info "いまの PHP      : $current"
-    Write-Info "入れ替え後の PHP: $($Release.Version)（$($Release.Fixes) を修正）"
 
+    # 入れ替え先は、いまの PHP の系列で決める
     $currentVersion = ConvertTo-Version $current
-    $targetVersion = [version]$Release.Version
-    if (-not $currentVersion -or $currentVersion.Major -ne $targetVersion.Major -or $currentVersion.Minor -ne $targetVersion.Minor) {
-        if (-not $Force) {
-            throw ('この更新は PHP {0}.{1} 系の XAMPP（XAMPP 8.2.x）用です。いまの PHP は {2} です。XAMPP 8.0 / 8.1 系は、XAMPP 8.2.12 に移行してから適用してください。' -f $targetVersion.Major, $targetVersion.Minor, $current)
+    $series = $null
+    if ($currentVersion) {
+        $series = '{0}.{1}' -f $currentVersion.Major, $currentVersion.Minor
+    }
+    $supported = ($Releases.Keys | Sort-Object) -join ' / '
+    if (-not $series -or -not $Releases.ContainsKey($series)) {
+        if ($series -and $FixedVersions.ContainsKey($series)) {
+            $fixed = $FixedVersions[$series]
+            if ($currentVersion -ge [version]$fixed) {
+                Write-Info "PHP $series 系は入れ替えません（$fixed 以降は、2026 年 11 月の脆弱性が修正済みです）。"
+                return Invoke-Repair $root $current
+            }
+            throw "PHP $current には、PHP $fixed で修正された脆弱性があります。このスクリプトが入れ替えられるのは PHP $supported 系だけです。公式の XAMPP の最新版（PHP $fixed 以降）に更新してから、もう一度実行してください。"
         }
-        Write-Note 'バージョン系列が違いますが、-Force が指定されているため続行します。'
-    } elseif ($currentVersion -ge $targetVersion -and -not $Force) {
+        throw "この更新は PHP $supported 系の XAMPP 用です。いまの PHP は $current です。XAMPP 8.0 / 8.1 系は、XAMPP 8.2.12 などに移行してから適用してください。"
+    }
+    $script:Release = $Releases[$series]
+    Write-Info "入れ替え後の PHP: $($Release.Version)（修正された脆弱性: $($Release.Fixes)）"
+    if ($currentVersion -ge [version]$Release.Version -and -not $Force) {
         return Invoke-Repair $root $current
     }
 

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の phpMyAdmin 5.2.1 を、phpMyAdmin 5.2.3 に入れ替えます。
+    XAMPP for Windows の phpMyAdmin（XAMPP 8.2.12 の 5.2.1 など）を、phpMyAdmin 5.2.3 に入れ替えます。
 
 .DESCRIPTION
     phpMyAdmin 公式の配布物（all-languages の zip）を用意して SHA-256 を照合し、XAMPP の phpMyAdmin フォルダを

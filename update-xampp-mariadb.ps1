@@ -1,11 +1,18 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の MariaDB 10.4（サポート終了）を MariaDB 11.4 LTS に入れ替え、データを移行します。
+    XAMPP for Windows の MariaDB を、脆弱性を修正した長期サポート版（10.11.20 か 11.4.14）に入れ替え、データを移行します。
 
 .DESCRIPTION
     MariaDB 公式の Windows 版（zip）を用意して SHA-256 を照合し、XAMPP の mysql フォルダのプログラム
     （bin、lib、share）を入れ替えて、データ（mysql\data）を新しい版の形式に移行します。
-    設定（mysql\bin\my.ini）はそのまま使います。
+    設定（mysql\bin\my.ini）はそのまま使います。入れ替え先は、いまの版で決めます。
+
+      - 10.11 系（XAMPP 8.5.13 の 10.11.19 など）: 10.11.20（2028 年 2 月までサポート）
+      - 11.4 系: 11.4.14（2029 年 5 月までサポート）
+      - サポートが終わった 10.4 〜 11.3（XAMPP 8.2.12 の 10.4.32 など。10.11 系を除く）: 11.4.14 に移行する
+
+    10.11.20 と 11.4.14（2026 年 11 月 16 日）では、13 件の脆弱性（CVE-2026-101679、CVE-2026-101796 など。
+    CVSS は最大 7.5）が修正されています。
 
       1. XAMPP のフォルダと、いまの MariaDB のバージョンを確認する
       2. MariaDB（MySQL）が動いていないことを確認する
@@ -36,7 +43,7 @@
     確認の問い合わせを省略します。
 
 .PARAMETER Force
-    MariaDB の版が想定と違う場合や、動作中のプロセスがある場合でも続行します。
+    MariaDB が 10.4 より古い場合や、すでに入れ替え後の版の場合、動作中のプロセスがある場合でも続行します。
 
 .PARAMETER Staging
     XAMPP 一式の zip を組み立てるときに使います（build-package.ps1 から呼ばれます）。
@@ -68,18 +75,33 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'xampp-update-common.ps1')
 
-# 入れ替え先の MariaDB。SHA-256 は MariaDB の公式サイト（downloads.mariadb.org）で公開されている値。
-$Release = @{
-    Version = '11.4.13'
-    File    = 'mariadb-11.4.13-winx64.zip'
-    Folder  = 'mariadb-11.4.13-winx64'
-    Sha256  = 'D62986D433EEEBFDE218560B276103831604A61E929E87F1A17F5AEBD80257E2'
-    Urls    = @(
-        'https://archive.mariadb.org/mariadb-11.4.13/winx64-packages/mariadb-11.4.13-winx64.zip'
-        'https://downloads.mariadb.org/rest-api/mariadb/11.4.13/mariadb-11.4.13-winx64.zip'
-    )
-    Support = '2029 年 5 月'
+# 入れ替え先の MariaDB（系列ごと）。SHA-256 は MariaDB の公式サイト（downloads.mariadb.org）で公開されている値。
+$Releases = @{
+    '10.11' = @{
+        Version = '10.11.20'
+        File    = 'mariadb-10.11.20-winx64.zip'
+        Folder  = 'mariadb-10.11.20-winx64'
+        Sha256  = 'AAD30008FD9CE30C12366EDC6414920D8596E69D7DB94DE50C63642A6E2982C3'
+        Urls    = @(
+            'https://archive.mariadb.org/mariadb-10.11.20/winx64-packages/mariadb-10.11.20-winx64.zip'
+            'https://downloads.mariadb.org/rest-api/mariadb/10.11.20/mariadb-10.11.20-winx64.zip'
+        )
+        Support = '2028 年 2 月'
+    }
+    '11.4'  = @{
+        Version = '11.4.14'
+        File    = 'mariadb-11.4.14-winx64.zip'
+        Folder  = 'mariadb-11.4.14-winx64'
+        Sha256  = '9D9B410EB7B65F6616F29D933D76EE90CF7AF4BA179A2D437E0F09F5BF6650DF'
+        Urls    = @(
+            'https://archive.mariadb.org/mariadb-11.4.14/winx64-packages/mariadb-11.4.14-winx64.zip'
+            'https://downloads.mariadb.org/rest-api/mariadb/11.4.14/mariadb-11.4.14-winx64.zip'
+        )
+        Support = '2029 年 5 月'
+    }
 }
+# 入れ替え先（Invoke-Update が、いまの版から決める）
+$Release = $null
 $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 # 止まっている必要があるプログラム（サーバーと、mysql フォルダのクライアント）
 $MariaDbProcessNames = 'mysqld', 'mariadbd', 'mysql', 'mariadb', 'mysqladmin', 'mariadb-admin', 'mysqldump', 'mariadb-dump'
@@ -366,16 +388,30 @@ function Invoke-Update {
         return $null
     }
     Write-Info "いまの MariaDB      : $current"
-    Write-Info "入れ替え後の MariaDB: $($Release.Version)（長期サポート版、$($Release.Support) までサポート）"
 
     $currentVersion = ConvertTo-Version $current
-    $targetVersion = [version]$Release.Version
     if (-not $currentVersion -or $currentVersion -lt [version]'10.4') {
         if (-not $Force) {
             throw "移行できるのは MariaDB 10.4 以降のデータです（いまの MariaDB は $current）。"
         }
         Write-Note '想定より古い版ですが、-Force が指定されているため続行します。'
-    } elseif ($currentVersion -ge $targetVersion -and -not $Force) {
+    }
+    # 長期サポート版の 10.11 系と 11.4 系は同じ系列の新しい版に、サポートが終わった 11.4 より前の版は 11.4 系に移行する
+    $series = ''
+    if ($currentVersion) {
+        $series = '{0}.{1}' -f $currentVersion.Major, $currentVersion.Minor
+    }
+    if ($Releases.ContainsKey($series)) {
+        $script:Release = $Releases[$series]
+    } elseif (-not $currentVersion -or $currentVersion -lt [version]'11.4') {
+        $script:Release = $Releases['11.4']
+    } else {
+        Write-Host ''
+        Write-Host "MariaDB $current は、このスクリプトが扱う版（10.11 系と 11.4 系）より新しいため、何もしません。" -ForegroundColor Green
+        return $null
+    }
+    Write-Info "入れ替え後の MariaDB: $($Release.Version)（長期サポート版、$($Release.Support) までサポート）"
+    if ($currentVersion -and $currentVersion -ge [version]$Release.Version -and -not $Force) {
         Write-Host ''
         Write-Host "MariaDB はすでに $current です。更新の必要はありません。" -ForegroundColor Green
         return $null

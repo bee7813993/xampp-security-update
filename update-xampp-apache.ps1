@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の Apache を、Apache Lounge の Apache 2.4.69（Win64、VS18 ビルド、OpenSSL 3.5.9）に入れ替えます。
+    XAMPP for Windows の Apache を、Apache Lounge の Apache 2.4.72（Win64、VS18 ビルド、OpenSSL 3.5.10）に入れ替えます。
 
 .DESCRIPTION
-    XAMPP 8.2.12 の Apache 2.4.58 は、2.4.69 までに修正された 72 件の脆弱性の影響を受け、同梱の OpenSSL 3.1.3 も
-    サポートが終わっています。Apache Lounge の Windows 版を用意して SHA-256 を照合し、apache フォルダの bin、modules、
-    include、lib とライセンス文書だけを上書きします。設定（conf）と、XAMPP が apache\bin に置いている PHP 用の DLL は
-    そのまま残ります。
+    Apache 2.4.72 では、critical 1 件（mod_http2）を含む 14 件の脆弱性が修正されました。公式の XAMPP 8.5.13 の
+    Apache 2.4.71 も、これらの影響を受けます（XAMPP 8.2.12 の Apache 2.4.58 は、さらに多くの脆弱性の影響を受け、
+    同梱の OpenSSL 3.1.3 もサポートが終わっています）。Apache Lounge の Windows 版を用意して SHA-256 を照合し、
+    apache フォルダの bin、modules、include、lib とライセンス文書だけを上書きします。設定（conf）と、XAMPP が
+    apache\bin に置いている PHP 用の DLL はそのまま残ります。
 
       1. XAMPP のフォルダと、いまの Apache のバージョンを確認する
       2. Microsoft Visual C++ 再頒布可能パッケージ（14.51 以上）が入っていることを確認する
@@ -17,7 +18,7 @@
          （XAMPP 付属の証明書は 1024 ビット鍵のため、OpenSSL 3.5 では読み込めず Apache が起動しなくなる）
       7. httpd.exe -v と httpd.exe -t で確認する
 
-    Apache がすでに 2.4.69 の場合は、証明書が弱ければ作り直しだけを行います。
+    Apache がすでに 2.4.72 の場合は、証明書が弱ければ作り直しだけを行います。
 
 .PARAMETER XamppDir
     XAMPP のフォルダ。省略すると C:\xampp を使い、なければ各ドライブ直下の \xampp を探します。
@@ -74,14 +75,16 @@ $ProgressPreference = 'SilentlyContinue'
 # 入れ替え先の Apache。SHA-256 は Apache Lounge が zip と一緒に公開している値。
 # Apache Lounge は最新版しか置かないため、同じ zip をこのリポジトリのリリースにも置いている。
 $Release = @{
-    Version   = '2.4.69'
-    File      = 'httpd-2.4.69-261002-Win64-VS18.zip'
-    Sha256    = 'CA272E0B75ABAD78B1E4029A0753B20FF2232D2D857E8EEBEEA5D469C5776977'
+    Version   = '2.4.72'
+    File      = 'httpd-2.4.72-261209-Win64-VS18.zip'
+    Sha256    = '12940BA85884332B3CBF6C0E3B03DD74819087DF6BC42032B4105B7D847C61A2'
     Urls      = @(
-        'https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.69-261002-Win64-VS18.zip'
-        'https://github.com/bee7813993/xampp-security-update/releases/download/mirror-httpd-2.4.69-261002/httpd-2.4.69-261002-Win64-VS18.zip'
+        'https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip'
+        'https://github.com/bee7813993/xampp-security-update/releases/download/mirror-httpd-2.4.72-261209/httpd-2.4.72-261209-Win64-VS18.zip'
     )
-    OpenSsl   = '3.5.9'
+    OpenSsl   = '3.5.10'
+    # Apache Lounge は最新の再頒布可能パッケージを勧めているが、この zip の DLL と EXE が Visual C++ ランタイムから
+    # 読み込む関数は、すべて 14.51.36247 にある（Microsoft が配布している最新版は 14.52.37025）
     VcRuntime = '14.51.36247'
 }
 $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
