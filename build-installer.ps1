@@ -1,10 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    PHP と Apache を更新した XAMPP のインストーラーを、Inno Setup で作ります。
+    部品を更新した XAMPP のインストーラーを、Inno Setup で作ります（XAMPP 8.2.12 版と 8.5.13 版）。
 
 .DESCRIPTION
-    build-package.ps1 で作った作業フォルダ（work\stage\xampp）を次の部品に分け、installer\xampp-setup.iss を
+    build-package.ps1 で作った作業フォルダ（work\stage-<版>\xampp）を次の部品に分け、installer\xampp-setup.iss を
     コンパイルして dist フォルダにセットアップ（.exe）と、その SHA-256 を書き出します。
+    セットアップの最初に表示する説明（installer\notice-ja.txt）には、入る部品の版を埋め込みます。
 
       core        Apache、PHP、XAMPP コントロールパネルなど（必須）
       mariadb     MariaDB（mysql フォルダと mysql_start.bat / mysql_stop.bat）
@@ -13,6 +14,7 @@
     次のものは入れません。
       - サポートが終わっている、または古い部品: Perl、Tomcat、FileZilla Server、Mercury Mail、Webalizer、fake sendmail
       - PHP に同梱の LGPL の DLL（enchant 拡張と、それが使う glib）
+      - php\windowsXamppPhp（公式の XAMPP に入っている、使われていない PHP の写し）
       - HTTPS 用の証明書と秘密鍵（インストールのときに、その PC だけの鍵で作る）
 
     新しく入れる場合に限り、次の設定を強化します（既存の XAMPP の更新スクリプトでは、設定は変えません）。
@@ -21,15 +23,21 @@
       - dashboard の phpinfo.php は、この PC からだけ見られるようにする（httpd-xampp.conf）
       - MariaDB は 127.0.0.1 だけで待ち受ける（my.ini の bind-address）
 
+.PARAMETER Base
+    もとにする XAMPP の版（8.2.12 か 8.5.13）。build-package.ps1 の -Base と同じものを指定します。
+
 .PARAMETER Iscc
     Inno Setup の ISCC.exe。省略すると、よくあるインストール先から探します。
 
 .EXAMPLE
-    .\build-package.ps1
-    .\build-installer.ps1
+    .\build-package.ps1 -Base 8.2.12
+    .\build-installer.ps1 -Base 8.2.12
 #>
 [CmdletBinding()]
 param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('8.2.12', '8.5.13')]
+    [string]$Base,
     [string]$Iscc,
     [string]$WorkDir,
     [string]$OutDir
@@ -44,11 +52,32 @@ $ProgressPreference = 'SilentlyContinue'
 if (-not $WorkDir) { $WorkDir = Join-Path $PSScriptRoot 'work' }
 if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot 'dist' }
 
+# 版ごとの設定。AppGuid はインストーラーの AppId（版ごとに別の製品として登録する。8.2.12 版は以前のリリースと同じ）、
+# PhpNote は説明に書く PHP の修正の内容。
+$Installers = @{
+    '8.2.12' = @{
+        AppGuid = 'BB7364E5-EE3F-4445-8B9B-B8B60ACC0445'
+        PhpNote = 'php.net 公式の Windows 版。CVE-2026-109618 / CVE-2026-109619 と、2026 年 11 月の CVE-2026-129496 などを修正'
+    }
+    '8.5.13' = @{
+        AppGuid = 'B9498663-4B8D-4B84-BD12-371116791948'
+        PhpNote = 'XAMPP 8.5.13 に含まれる php.net 公式の Windows 版。2026 年 11 月の CVE-2026-129496 などは修正済み'
+    }
+}
+# MariaDB の系列ごとのサポート期限
+$MariaDbSupport = @{
+    '10.11' = '2028 年 2 月'
+    '11.4'  = '2029 年 5 月'
+}
+
 # core に入れないもの（XAMPP のフォルダからの相対パス）
 $ExcludedDirs = @(
     'perl', 'tomcat', 'FileZillaFTP', 'MercuryMail', 'webalizer', 'sendmail'  # サポート切れ・古い部品
     'mysql', 'phpMyAdmin'                                                     # 別の部品にする
     'php\lib\enchant'                                                         # LGPL（enchant 拡張用）
+    # 公式の XAMPP に入っている、php.net の PHP の写し。どこからも使われておらず、XAMPP 8.2.12 では更新前の
+    # 古い PHP のまま残り、LGPL の DLL も含むため入れない
+    'php\windowsXamppPhp'
 )
 $ExcludedFiles = @(
     'catalina_service.bat', 'catalina_start.bat', 'catalina_stop.bat'
@@ -123,25 +152,65 @@ function Get-VersionText([string]$Path, [int]$Parts) {
     return ($version -split '\.')[0..($Parts - 1)] -join '.'
 }
 
-try {
-    $stage = Join-Path $WorkDir 'stage\xampp'
-    if (-not (Test-Path -LiteralPath (Join-Path $stage 'xampp-control.exe'))) {
-        throw "build-package.ps1 を先に実行してください（$stage がありません）。"
-    }
+# 作業フォルダの XAMPP に入っている部品の版（説明に書くもの）
+function Get-StageVersion([string]$Stage) {
     $versions = @{
-        Php        = (Get-Item -LiteralPath (Join-Path $stage 'php\php8ts.dll')).VersionInfo.ProductVersion.Trim()
-        Apache     = Get-VersionText (Join-Path $stage 'apache\bin\httpd.exe') 3
-        MariaDb    = Get-VersionText (Join-Path $stage 'mysql\bin\mysqld.exe') 3
+        Php        = (Get-Item -LiteralPath (Join-Path $Stage 'php\php8ts.dll')).VersionInfo.ProductVersion.Trim()
+        Apache     = Get-VersionText (Join-Path $Stage 'apache\bin\httpd.exe') 3
+        MariaDb    = Get-VersionText (Join-Path $Stage 'mysql\bin\mysqld.exe') 3
         PhpMyAdmin = 'unknown'
+        OpenSsl    = 'unknown'
+        ArchiveTar = 'unknown'
+        CaBundle   = 'unknown'
     }
-    $versionFile = Join-Path $stage 'phpMyAdmin\libraries\classes\Version.php'
+    $versionFile = Join-Path $Stage 'phpMyAdmin\libraries\classes\Version.php'
     if ((Test-Path -LiteralPath $versionFile) -and ((Get-Content -LiteralPath $versionFile -Raw) -match "VERSION\s*=\s*'([\d.]+)'")) {
         $versions.PhpMyAdmin = $Matches[1]
     }
-    Write-Step ('PHP {0}、Apache {1}、MariaDB {2}、phpMyAdmin {3}' -f $versions.Php, $versions.Apache, $versions.MariaDb, $versions.PhpMyAdmin)
+    $openSsl = Invoke-Native (Join-Path $Stage 'apache\bin\openssl.exe') @('version')
+    if ($openSsl.Output -match 'OpenSSL (\d+\.\d+\.\d+)') {
+        $versions.OpenSsl = $Matches[1]
+    }
+    $registry = Join-Path $Stage 'php\pear\.registry\archive_tar.reg'
+    if ((Test-Path -LiteralPath $registry) -and ([IO.File]::ReadAllText($registry) -match 's:7:"version";a:2:\{s:7:"release";s:\d+:"([^"]+)"')) {
+        $versions.ArchiveTar = $Matches[1]
+    }
+    # CA バンドルの先頭の「Certificate data from Mozilla as of: Thu Dec  3 04:12:02 2026 GMT」から日付を読む
+    $caBundle = Join-Path $Stage 'apache\bin\curl-ca-bundle.crt'
+    if ((Test-Path -LiteralPath $caBundle) -and ([IO.File]::ReadAllText($caBundle) -match 'as of:\s*\w+\s+(\w+)\s+(\d+)\s+[\d:]+\s+(\d{4})')) {
+        $date = [datetime]::ParseExact(('{0} {1} {2}' -f $Matches[1], $Matches[2], $Matches[3]), 'MMM d yyyy', [Globalization.CultureInfo]::InvariantCulture)
+        $versions.CaBundle = $date.ToString('yyyy-MM-dd')
+    }
+    return $versions
+}
+
+# installer\notice-ja.txt の {名前} を埋めて、Inno Setup が読める UTF-8（BOM 付き）で書き出す
+function New-NoticeFile([string]$Template, [string]$Path, [hashtable]$Values) {
+    $text = [IO.File]::ReadAllText($Template, [Text.Encoding]::UTF8)
+    foreach ($key in $Values.Keys) {
+        $text = $text.Replace('{' + $key + '}', [string]$Values[$key])
+    }
+    if ($text -match '\{[A-Za-z]+\}') {
+        throw "説明の $($Matches[0]) を埋められませんでした: $Template"
+    }
+    [IO.File]::WriteAllText($Path, $text, (New-Object Text.UTF8Encoding($true)))
+}
+
+try {
+    $stage = Join-Path $WorkDir "stage-$Base\xampp"
+    if (-not (Test-Path -LiteralPath (Join-Path $stage 'xampp-control.exe'))) {
+        throw "build-package.ps1 -Base $Base を先に実行してください（$stage がありません）。"
+    }
+    $versions = Get-StageVersion $stage
+    Write-Step ('XAMPP {0}: PHP {1}、Apache {2}（OpenSSL {3}）、MariaDB {4}、phpMyAdmin {5}' -f $Base, $versions.Php, $versions.Apache,
+        $versions.OpenSsl, $versions.MariaDb, $versions.PhpMyAdmin)
+    $mariaDbSeries = ($versions.MariaDb -split '\.')[0..1] -join '.'
+    if (-not $MariaDbSupport.ContainsKey($mariaDbSeries)) {
+        throw "MariaDB $($versions.MariaDb) のサポート期限が分かりません（build-installer.ps1 の `$MariaDbSupport に追加してください）。"
+    }
 
     Write-Step '部品ごとに分ける'
-    $parts = Join-Path $WorkDir 'installer'
+    $parts = Join-Path $WorkDir "installer-$Base"
     if (Test-Path -LiteralPath $parts) {
         Remove-Item -LiteralPath $parts -Recurse -Force
     }
@@ -167,14 +236,33 @@ try {
         Write-Info ('{0,-11} {1,6} ファイル、{2,6:N0} MB' -f $part, $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
     }
 
+    Write-Step 'セットアップの説明（notice-ja.txt）に版を埋める'
+    $notice = Join-Path $parts 'notice-ja.txt'
+    New-NoticeFile (Join-Path $PSScriptRoot 'installer\notice-ja.txt') $notice @{
+        XamppVersion      = $Base
+        ApacheVersion     = $versions.Apache
+        OpenSslVersion    = $versions.OpenSsl
+        PhpVersion        = $versions.Php
+        PhpNote           = $Installers[$Base].PhpNote
+        MariaDbVersion    = $versions.MariaDb
+        MariaDbSupport    = $MariaDbSupport[$mariaDbSeries]
+        PhpMyAdminVersion = $versions.PhpMyAdmin
+        ArchiveTarVersion = $versions.ArchiveTar
+        CaBundleVersion   = $versions.CaBundle
+    }
+    Write-Info $notice
+
     Write-Step 'Inno Setup でコンパイル（数分かかります）'
     $iscc = Find-Iscc
     Write-Info $iscc
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-    $name = 'xampp-8.2.12-php{0}-apache{1}-mariadb{2}-setup' -f $versions.Php, $versions.Apache, $versions.MariaDb
+    $name = 'xampp-{0}-php{1}-apache{2}-mariadb{3}-setup' -f $Base, $versions.Php, $versions.Apache, $versions.MariaDb
     $defines = @(
         "/DStageDir=$parts"
-        "/DAppVersion=8.2.12-php$($versions.Php)-apache$($versions.Apache)-mariadb$($versions.MariaDb)"
+        "/DNoticeFile=$notice"
+        "/DAppGuid=$($Installers[$Base].AppGuid)"
+        "/DXamppVersion=$Base"
+        "/DAppVersion=$Base-php$($versions.Php)-apache$($versions.Apache)-mariadb$($versions.MariaDb)"
         "/DPhpVersion=$($versions.Php)"
         "/DApacheVersion=$($versions.Apache)"
         "/DMariaDbVersion=$($versions.MariaDb)"

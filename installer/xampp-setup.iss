@@ -1,7 +1,10 @@
-﻿; XAMPP for Windows 8.2.12 の PHP、Apache、MariaDB、phpMyAdmin を更新したものを入れるインストーラー（非公式）。
+﻿; XAMPP for Windows（8.2.12 か 8.5.13）の部品を更新したものを入れるインストーラー（非公式）。
 ; build-installer.ps1 が ISCC.exe に次の値を渡してコンパイルする。
 ;   StageDir           部品ごとに分けたファイル（core、mariadb、phpmyadmin の各フォルダ）
-;   AppVersion         表示用のバージョン（例: 8.2.12-php8.2.35-apache2.4.69）
+;   NoticeFile         最初に表示する説明（installer\notice-ja.txt に版を埋めたもの）
+;   AppGuid            AppId の GUID（XAMPP の版ごとに別の製品として登録する）
+;   XamppVersion       もとにした XAMPP の版（例: 8.5.13）
+;   AppVersion         表示用のバージョン（例: 8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20）
 ;   PhpVersion, ApacheVersion, MariaDbVersion, PhpMyAdminVersion
 ;   FileVersion        セットアップ自体のファイルバージョン（数字 4 つ）
 ;   OutputDir, OutputBaseFilename
@@ -11,10 +14,10 @@
 #endif
 
 [Setup]
-AppId={{BB7364E5-EE3F-4445-8B9B-B8B60ACC0445}
-AppName=XAMPP セキュリティ更新版（非公式）
+AppId={{{#AppGuid}}
+AppName=XAMPP {#XamppVersion} セキュリティ更新版（非公式）
 AppVersion={#AppVersion}
-AppVerName=XAMPP 8.2.12 セキュリティ更新版（PHP {#PhpVersion} / Apache {#ApacheVersion} / MariaDB {#MariaDbVersion}、非公式）
+AppVerName=XAMPP {#XamppVersion} セキュリティ更新版（PHP {#PhpVersion} / Apache {#ApacheVersion} / MariaDB {#MariaDbVersion}、非公式）
 AppPublisher=xampp-security-update
 AppPublisherURL=https://github.com/bee7813993/xampp-security-update
 AppSupportURL=https://github.com/bee7813993/xampp-security-update/issues
@@ -27,7 +30,7 @@ PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-InfoBeforeFile=notice-ja.txt
+InfoBeforeFile={#NoticeFile}
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseFilename}
 Compression=lzma2/ultra64
@@ -35,7 +38,7 @@ SolidCompression=yes
 LZMAUseSeparateProcess=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\xampp-control.exe
-UninstallDisplayName=XAMPP セキュリティ更新版（非公式）
+UninstallDisplayName=XAMPP {#XamppVersion} セキュリティ更新版（非公式）
 SetupLogging=yes
 ShowLanguageDialog=no
 
