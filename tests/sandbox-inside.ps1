@@ -1,14 +1,27 @@
 ﻿<#
     tests\sandbox-test.ps1 が Windows サンドボックスの中で実行するスクリプトです（この PC で直接は実行しません）。
     C:\host\out\config.json の手順を順に実行して結果を C:\host\out に書き出し、最後にサンドボックスの Windows を終了します。
+
+    tests\ci-test.ps1 は、GitHub Actions の使い捨ての Windows の中で、-Out と -Source を指定して実行します
+    （このときは Windows を終了しません）。C:\xampp に XAMPP を入れるため、Windows サンドボックスと GitHub Actions の
+    ほかでは実行を断ります。
 #>
 param(
-    [string]$Out = 'C:\host\out'
+    [string]$Out = 'C:\host\out',
+    [string]$Source = 'C:\host\repo'
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+
+# Windows サンドボックスの中（ユーザーは WDAGUtilityAccount）か、GitHub Actions の中でだけ動く
+$InSandbox = $env:USERNAME -eq 'WDAGUtilityAccount'
+$InCi = $env:GITHUB_ACTIONS -eq 'true'
+if (-not $InSandbox -and -not $InCi) {
+    Write-Host '[エラー] このスクリプトは C:\xampp に XAMPP を入れるため、Windows サンドボックスか GitHub Actions の中でだけ実行します。' -ForegroundColor Red
+    exit 2
+}
 
 $ProgressLog = Join-Path $Out 'progress.log'
 $Repo = 'C:\repo'
@@ -734,14 +747,14 @@ function Step-GuiUpdate {
 
 $config = $null
 try {
-    Write-Log 'サンドボックスで開始'
+    Write-Log $(if ($InSandbox) { 'サンドボックスで開始' } else { 'GitHub Actions で開始' })
     $config = [IO.File]::ReadAllText((Join-Path $Out 'config.json')) | ConvertFrom-Json
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $admin = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     Write-Log ('Windows {0}、ユーザー {1}、管理者として実行: {2}、コードページ {3}' -f [Environment]::OSVersion.Version, $identity.Name, $admin, [Console]::OutputEncoding.CodePage)
 
     # スクリプトの写しを書き込めるフォルダに移す（テストは repo の中に work フォルダを作るため）
-    $copy = & robocopy.exe 'C:\host\repo' $Repo /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS
+    $copy = & robocopy.exe $Source $Repo /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS /XD (Join-Path $Source '.git') (Join-Path $Source 'work') (Join-Path $Source 'dist')
     if ($LASTEXITCODE -ge 8) {
         throw "スクリプトをコピーできませんでした: $copy"
     }
@@ -787,8 +800,9 @@ try {
     } catch {
         Write-Log "結果を書き出せませんでした: $($_.Exception.Message)"
     } finally {
-        # 結果を書けなくても、サンドボックスは必ず閉じる（ホスト側は、結果がないまま閉じたことを失敗として扱う）
-        if (-not ($config -and $config.KeepOpen)) {
+        # 結果を書けなくても、サンドボックスは必ず閉じる（ホスト側は、結果がないまま閉じたことを失敗として扱う）。
+        # GitHub Actions では終了しない（ci-test.ps1 が結果を読む）
+        if ($InSandbox -and -not ($config -and $config.KeepOpen)) {
             & shutdown.exe /s /t 0
         }
     }

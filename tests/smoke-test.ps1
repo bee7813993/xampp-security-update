@@ -34,11 +34,11 @@
     -XamppDir のときは、そのフォルダの httpd.conf、httpd-ssl.conf の待ち受けポートと phpMyAdmin の接続先ポートを
     書き換え、htdocs に確認用のファイルを置きます。確認専用にインストールしたフォルダで使ってください。
 
-    期待する版（-Expected*）の既定値は、XAMPP 8.2.12 をもとにしたものです。XAMPP 8.5.13 をもとにしたものは、
-    -ExpectedVersion 8.5.13 -ExpectedMariaDbVersion 10.11.20 のように指定してください。
+    期待する版（-Expected*）は、省略すると、-Base（もとにした公式の XAMPP の版。既定は 8.2.12）と、このリポジトリの
+    更新スクリプトに書いてある入れ替え先の版から決めます（tools\pins.ps1）。XAMPP 8.5.13 をもとにしたものは -Base 8.5.13 を付けます。
 
 .EXAMPLE
-    .\tests\smoke-test.ps1 -Zip .\dist\xampp-windows-x64-8.2.12-0-VS16-php8.2.36-apache2.4.72-mariadb11.4.14-pma5.2.3.zip
+    .\tests\smoke-test.ps1 -Zip (Get-ChildItem .\dist\xampp-windows-x64-8.2.12-0-VS16-*.zip | Select-Object -Last 1).FullName
 
 .EXAMPLE
     .\tests\smoke-test.ps1 -Zip .\downloads\xampp-windows-x64-8.2.12-0-VS16.zip -ApplyUpdate
@@ -51,12 +51,14 @@ param(
     [string]$Zip,
     [string]$XamppDir,
     [switch]$ApplyUpdate,
-    [string]$ExpectedVersion = '8.2.36',
-    [string]$ExpectedApacheVersion = '2.4.72',
-    [string]$ExpectedMariaDbVersion = '11.4.14',
-    [string]$ExpectedPhpMyAdminVersion = '5.2.3',
-    [string]$ExpectedArchiveTarVersion = '1.6.0',
-    [string]$ExpectedCaBundleSha256 = 'E356A5219F234DA64B8589947E3A6F1ED9FC0906358C8D354D804BF3C0FF2F12',
+    [ValidateSet('8.2.12', '8.5.13')]
+    [string]$Base = '8.2.12',
+    [string]$ExpectedVersion,
+    [string]$ExpectedApacheVersion,
+    [string]$ExpectedMariaDbVersion,
+    [string]$ExpectedPhpMyAdminVersion,
+    [string]$ExpectedArchiveTarVersion,
+    [string]$ExpectedCaBundleSha256,
     [int]$Port = 8080,
     [int]$SslPort = 8443,
     [string]$WorkDir,
@@ -73,8 +75,17 @@ $ProgressPreference = 'SilentlyContinue'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $repoRoot 'xampp-update-common.ps1')
+. (Join-Path $repoRoot 'tools\pins.ps1')
 # Windows PowerShell 5.1 を -File で起動すると param の既定値では $PSScriptRoot が空なので、ここで決める
 if (-not $WorkDir) { $WorkDir = Join-Path $repoRoot 'work\smoke' }
+# 期待する版の既定値は、更新スクリプトの入れ替え先の版（-Base の XAMPP の系列のもの）
+$expected = Get-ExpectedVersion $repoRoot $Base
+if (-not $ExpectedVersion) { $ExpectedVersion = $expected.Php }
+if (-not $ExpectedApacheVersion) { $ExpectedApacheVersion = $expected.Apache }
+if (-not $ExpectedMariaDbVersion) { $ExpectedMariaDbVersion = $expected.MariaDb }
+if (-not $ExpectedPhpMyAdminVersion) { $ExpectedPhpMyAdminVersion = $expected.PhpMyAdmin }
+if (-not $ExpectedArchiveTarVersion) { $ExpectedArchiveTarVersion = $expected.ArchiveTar }
+if (-not $ExpectedCaBundleSha256) { $ExpectedCaBundleSha256 = $expected.CaBundleSha256 }
 if ([bool]$Zip -eq [bool]$XamppDir) {
     throw '-Zip か -XamppDir のどちらか一方を指定してください。'
 }
@@ -744,9 +755,15 @@ if ($before) {
     $expectedOrder = @($updated)
     [array]::Reverse($expectedOrder)
     $now = Get-Snapshot $root
-    $diff = @(@($before.Keys) + @($now.Keys) | Select-Object -Unique | Where-Object { $before[$_] -ne $now[$_] })
+    # MariaDB を入れ替えなかったときは -Restore で mysql フォルダを戻さないので、この確認で MariaDB を動かしたときに変わった
+    # データ（mysql\data）は比べない（すでに新しい版の XAMPP を更新したときなど）
+    $skipData = $updated -notcontains 'mysql'
+    $diff = @(@($before.Keys) + @($now.Keys) | Select-Object -Unique | Where-Object { $before[$_] -ne $now[$_] -and -not ($skipData -and $_ -like 'mysql\data\*') })
     $restoreOk = ($restore.ExitCode -eq 0) -and (($order -join ',') -eq ($expectedOrder -join ',')) -and ($diff.Count -eq 0)
     $restoreDetail = '終了コード {0}、戻した順 {1}、比べたファイル {2} 個、差分 {3} 個' -f $restore.ExitCode, ($order -join ' → '), $before.Count, $diff.Count
+    if ($skipData) {
+        $restoreDetail += '（MariaDB は入れ替えていないので、mysql\data は比べない）'
+    }
     if ($diff.Count -gt 0) {
         $restoreDetail += '（' + (($diff | Select-Object -First 5) -join ', ') + '）'
     }

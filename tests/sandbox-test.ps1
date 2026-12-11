@@ -150,13 +150,15 @@ try {
     $snapshot = Join-Path $RunDir 'repo'
     $out = Join-Path $RunDir 'out'
     $downloadsCopy = Join-Path $snapshot 'downloads'
-    New-Item -ItemType Directory -Force -Path $snapshot, $out, (Join-Path $snapshot 'tests'), $downloadsCopy | Out-Null
+    New-Item -ItemType Directory -Force -Path $snapshot, $out, (Join-Path $snapshot 'tests'), (Join-Path $snapshot 'tools'), $downloadsCopy | Out-Null
     # 実行した時点のスクリプトの写しを渡す（サンドボックスで試している間に手元のファイルを変えても影響しないように）
     foreach ($file in @(Get-ChildItem -LiteralPath $repoRoot -File | Where-Object { $_.Extension -in '.ps1', '.bat' })) {
         Copy-Item -LiteralPath $file.FullName -Destination $snapshot -Force
     }
-    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'tests') -Filter '*.ps1' -File)) {
-        Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $snapshot 'tests') -Force
+    foreach ($folder in 'tests', 'tools') {
+        foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $repoRoot $folder) -Filter '*.ps1' -File)) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $snapshot $folder) -Force
+        }
     }
     $releaseFiles = @(Get-ReleaseFileName)
     foreach ($name in $releaseFiles) {
