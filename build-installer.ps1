@@ -53,22 +53,16 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'xampp-update-common.ps1')
+. (Join-Path $PSScriptRoot 'tools\pins.ps1')
 
 # Windows PowerShell 5.1 を -File で起動すると param の既定値では $PSScriptRoot が空なので、ここで決める
 if (-not $WorkDir) { $WorkDir = Join-Path $PSScriptRoot 'work' }
 if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot 'dist' }
 
-# 版ごとの設定。AppGuid はインストーラーの AppId（版ごとに別の製品として登録する。8.2.12 版は以前のリリースと同じ）、
-# PhpNote は説明に書く PHP の修正の内容。
+# 版ごとの設定。AppGuid はインストーラーの AppId（版ごとに別の製品として登録する。8.2.12 版は以前のリリースと同じ）
 $Installers = @{
-    '8.2.12' = @{
-        AppGuid = 'BB7364E5-EE3F-4445-8B9B-B8B60ACC0445'
-        PhpNote = 'php.net 公式の Windows 版。CVE-2026-109618 / CVE-2026-109619 と、2026 年 11 月の CVE-2026-129496 などを修正'
-    }
-    '8.5.13' = @{
-        AppGuid = 'B9498663-4B8D-4B84-BD12-371116791948'
-        PhpNote = 'XAMPP 8.5.13 に含まれる php.net 公式の Windows 版。2026 年 11 月の CVE-2026-129496 などは修正済み'
-    }
+    '8.2.12' = @{ AppGuid = 'BB7364E5-EE3F-4445-8B9B-B8B60ACC0445' }
+    '8.5.13' = @{ AppGuid = 'B9498663-4B8D-4B84-BD12-371116791948' }
 }
 # MariaDB の系列ごとのサポート期限
 $MariaDbSupport = @{
@@ -240,6 +234,16 @@ function Get-StageVersion([string]$Stage) {
     return $versions
 }
 
+# 説明に書く PHP の修正の内容（update-xampp-php.ps1 の Fixes）。公式の XAMPP と同じ PHP なら、そのことも書く
+function Get-PhpNote([string]$PhpVersion) {
+    $series = ($PhpVersion -split '\.')[0..1] -join '.'
+    $fixes = (Get-XamppPins $PSScriptRoot).Php[$series].Fixes
+    if ($PhpVersion -eq $XamppBases[$Base].Official.Php) {
+        return "XAMPP $Base に含まれる php.net 公式の Windows 版。修正済みの脆弱性: $fixes"
+    }
+    return "php.net 公式の Windows 版。修正された脆弱性: $fixes"
+}
+
 # installer\notice-ja.txt の {名前} を埋めて、Inno Setup が読める UTF-8（BOM 付き）で書き出す
 function New-NoticeFile([string]$Template, [string]$Path, [hashtable]$Values) {
     $text = [IO.File]::ReadAllText($Template, [Text.Encoding]::UTF8)
@@ -304,7 +308,7 @@ try {
         ApacheVersion     = $versions.Apache
         OpenSslVersion    = $versions.OpenSsl
         PhpVersion        = $versions.Php
-        PhpNote           = $Installers[$Base].PhpNote
+        PhpNote           = Get-PhpNote $versions.Php
         MariaDbVersion    = $versions.MariaDb
         MariaDbSupport    = $MariaDbSupport[$mariaDbSeries]
         PhpMyAdminVersion = $versions.PhpMyAdmin

@@ -1,0 +1,235 @@
+# 上流（php.net、Apache Lounge、MariaDB、phpMyAdmin、curl.se）で新しい版が出たら、更新スクリプトの入れ替え先を書き換え、
+# 2 つのインストーラーと更新スクリプトをビルドし、使い捨ての Windows で確かめてから、リリースを公開する。
+# 詳しくは README の「自動リリース」を参照。
+name: 自動リリース
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto: 新しい版があれば公開まで / dry-run: 下書きのリリースまで / rebuild: 今の版のままビルドと確認だけ'
+        type: choice
+        options:
+          - auto
+          - dry-run
+          - rebuild
+        default: auto
+      min_age_hours:
+        description: '上流で公開されてから待つ時間（時間）'
+        type: number
+        default: 24
+  # ci/ で始まるブランチに push すると、そのブランチで dry-run を行う（ワークフローの変更を試すため）
+  push:
+    branches:
+      - 'ci/**'
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  check:
+    name: 上流を調べる
+    runs-on: windows-2025
+    timeout-minutes: 60
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      mode: ${{ steps.check.outputs.mode }}
+      sha: ${{ steps.check.outputs.sha }}
+      tag: ${{ steps.check.outputs.tag }}
+      branch: ${{ steps.check.outputs.branch }}
+      title: ${{ steps.check.outputs.title }}
+      previous: ${{ steps.check.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: 自動リリースの道具を確かめる
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tests\tools-test.ps1
+      - name: 上流を調べて、新しい版を更新スクリプトと README に書く
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode || 'auto' }}
+          MIN_AGE_HOURS: ${{ github.event_name == 'push' && '0' || inputs.min_age_hours || '24' }}
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\ci-check.ps1 -Mode $env:MODE -MinAgeHours ([int]$env:MIN_AGE_HOURS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: plan
+          path: work/plan.json
+          if-no-files-found: ignore
+
+  build:
+    name: ビルド
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+      - name: 公式の配布物（キャッシュ）
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: downloads
+          key: downloads-${{ hashFiles('update-xampp-*.ps1', 'tools/pins.ps1') }}
+          restore-keys: downloads-
+      - name: Visual C++ ランタイムと Inno Setup を入れる
+        id: setup
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\ci-setup.ps1 -VcRedist -InnoSetup
+      - name: ビルド
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          ISCC: ${{ steps.setup.outputs.iscc }}
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\build-release.ps1 -Tag $env:TAG -Iscc $env:ISCC
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: work/release
+          retention-days: 14
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: build-logs
+          path: |
+            work/ci/**/*.log
+            work/ci/**/*.txt
+            work/ci/**/*.json
+          if-no-files-found: ignore
+
+  test:
+    name: 確認（${{ matrix.scenario }}）
+    needs: [check, build]
+    runs-on: windows-2025
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - new-8.5.13
+          - new-8.2.12
+          - official-8.5.13
+          - official-8.2.12
+          - scripts-8.5.13
+          - scripts-8.2.12
+          - previous-8.5.13
+          - previous-8.2.12
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      PREVIOUS: ${{ needs.check.outputs.previous }}
+      SKIP: ${{ startsWith(matrix.scenario, 'previous-') && needs.check.outputs.previous == '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - name: 公式の配布物（キャッシュ）
+        if: env.SKIP != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: downloads
+          key: downloads-${{ hashFiles('update-xampp-*.ps1', 'tools/pins.ps1') }}
+          restore-keys: downloads-
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP != 'true'
+        with:
+          name: release
+          path: dist
+      - name: 前のリリースのインストーラー
+        if: env.SKIP != 'true' && startsWith(matrix.scenario, 'previous-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:PREVIOUS --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir work\previous
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Visual C++ ランタイムを入れる
+        if: env.SKIP != 'true'
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\ci-setup.ps1 -VcRedist
+      - name: 確かめる
+        if: env.SKIP != 'true'
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tests\ci-test.ps1 -Scenario $env:SCENARIO -DistDir dist -PreviousDir work\previous -OutDir "work\ci\$env:SCENARIO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.SKIP != 'true'
+        with:
+          name: test-${{ matrix.scenario }}
+          path: work/ci
+          if-no-files-found: ignore
+
+  publish:
+    name: 公開
+    needs: [check, build, test]
+    if: success() && needs.check.outputs.mode != 'rebuild'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: work/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-*
+          path: work/tests
+      - name: リリースを公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.check.outputs.mode }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+          TITLE: ${{ needs.check.outputs.title }}
+          BRANCH: ${{ needs.check.outputs.branch }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\publish-release.ps1 -Mode $env:MODE -Tag $env:TAG -Sha $env:SHA -Title $env:TITLE -Branch $env:BRANCH `
+              -PreviousTag $env:PREVIOUS -ReleaseDir work\release -TestDir work\tests
+
+  report:
+    name: 失敗を知らせる
+    needs: [check, build, test, publish]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ needs.check.result == 'failure' && '上流を調べる' || needs.build.result == 'failure' && 'ビルド' || needs.test.result == 'failure' && '確認' || '公開' }}
+          TAG: ${{ needs.check.outputs.tag }}
+          BRANCH: ${{ needs.check.outputs.mode == 'auto' && needs.check.outputs.branch || '' }}
+        run: |
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          .\tools\report-failure.ps1 -Stage $env:STAGE -Tag $env:TAG -Branch $env:BRANCH
