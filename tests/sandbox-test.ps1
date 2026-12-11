@@ -25,8 +25,16 @@
                      （XAMPP の PHP は php.net の版そのものなので、PHP を入れ替える手順を確かめるのに使う）
       BaseSetup      -BaseSetup のインストーラー（このリポジトリの以前のリリースのものなど）で、C:\xampp に
                      サイレントでインストールする（そのあとの Update で、以前のリリースからの更新を確かめる）
+      OfficialZip    公式の XAMPP の zip（-OfficialZip）を C:\xampp に展開し、install\install.php でパスを合わせる
+      RefuseSetup    -OtherSetup のインストーラー（別の系列のもの）を C:\xampp に向けて実行し、更新を断って、
+                     何も変えないことを確かめる
       Update         tests\smoke-test.ps1 -XamppDir -ApplyUpdate で、更新スクリプトの適用と元に戻す手順を確かめる
-                     （-UpdateArgs を smoke-test.ps1 に渡す）
+                     （-UpdateArgs を smoke-test.ps1 に渡す）。-UpdateSetup を指定すると、更新スクリプトの代わりに、
+                     そのインストーラーで C:\xampp をサイレントで更新する（smoke-test.ps1 -UpdateSetup。
+                     -UpdateArgs に ExpectUninstall = 'Present' / 'Absent' も指定できる）
+      GuiUpdate      -UpdateSetup のインストーラーを、画面で操作したときと同じように（UI Automation でボタンを押して）
+                     実行し、C:\xampp を更新する。更新の確認、準備完了、更新中の画面、完了ページを確かめ、
+                     画面を結果のフォルダの gui-*.png に残す（そのあとの Observe で、更新した XAMPP の動作を確かめられる）
       InstallerTest  tests\installer-test.ps1 で -Setup のインストーラーを確かめる（-InstallerTestArgs を渡す）
 
 .EXAMPLE
@@ -43,13 +51,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('VcCheck', 'VcRedist', 'Official', 'Export', 'Observe', 'OldPhp', 'BaseSetup', 'Update', 'InstallerTest')]
+    [ValidateSet('VcCheck', 'VcRedist', 'Official', 'OfficialZip', 'Export', 'Observe', 'OldPhp', 'BaseSetup', 'RefuseSetup', 'Update', 'GuiUpdate', 'InstallerTest')]
     [string[]]$Steps,
     [string]$OfficialInstaller,
+    [string]$OfficialZip,
     [string]$VcRedist,
     [string]$Setup,
     [string]$OldPhpZip,
     [string]$BaseSetup,
+    [string]$OtherSetup,
+    [string]$UpdateSetup,
     [string]$ExportName = 'xampp-installed.zip',
     [hashtable]$ObserveArgs = @{},
     [hashtable]$UpdateArgs = @{},
@@ -126,6 +137,13 @@ try {
         Setup    = Assert-Input $Setup 'Setup' @('VcCheck', 'InstallerTest')
         OldPhp   = Assert-Input $OldPhpZip 'OldPhpZip' @('OldPhp')
         Base     = Assert-Input $BaseSetup 'BaseSetup' @('BaseSetup')
+        Zip      = Assert-Input $OfficialZip 'OfficialZip' @('OfficialZip')
+        Other    = Assert-Input $OtherSetup 'OtherSetup' @('RefuseSetup')
+        Update   = Assert-Input $UpdateSetup 'UpdateSetup' @('GuiUpdate')
+    }
+    # Update の -UpdateSetup は省略できる（省略すると更新スクリプトで更新する）
+    if ($UpdateSetup -and -not $inputs.Update) {
+        $inputs.Update = Assert-Input $UpdateSetup 'UpdateSetup' @('Update')
     }
 
     Write-Host "==> 準備: $RunDir"
@@ -168,6 +186,9 @@ try {
         Setup             = $sandboxPath['Setup']
         OldPhpZip         = $sandboxPath['OldPhp']
         BaseSetup         = $sandboxPath['Base']
+        OfficialZip       = $sandboxPath['Zip']
+        OtherSetup        = $sandboxPath['Other']
+        UpdateSetup       = $sandboxPath['Update']
         ExportName        = $ExportName
         ObserveArgs       = $ObserveArgs
         UpdateArgs        = $UpdateArgs

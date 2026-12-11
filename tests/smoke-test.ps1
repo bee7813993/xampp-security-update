@@ -26,6 +26,11 @@
     -ExpectHardened を付けると、インストーラーで新しく入れた場合の設定の強化（/php-cgi/ を公開しない、phpinfo.php は
     この PC からなら見られる）も確かめます。
 
+    -ApplyUpdate に -UpdateSetup <インストーラー> を付けると、更新スクリプトの代わりに、そのインストーラーを
+    サイレントで実行して既存の XAMPP を更新します（インストーラーの更新モード）。-ExpectUninstall で、
+    アンインストール情報を登録すべきか（Present）、登録すべきでないか（Absent）も確かめます。元に戻すときは、
+    インストーラーが XAMPP のフォルダに残した xampp-security-update\update-xampp.bat を使います。
+
     -XamppDir のときは、そのフォルダの httpd.conf、httpd-ssl.conf の待ち受けポートと phpMyAdmin の接続先ポートを
     書き換え、htdocs に確認用のファイルを置きます。確認専用にインストールしたフォルダで使ってください。
 
@@ -56,6 +61,9 @@ param(
     [int]$SslPort = 8443,
     [string]$WorkDir,
     [switch]$ExpectHardened,
+    [string]$UpdateSetup,
+    [ValidateSet('Any', 'Present', 'Absent')]
+    [string]$ExpectUninstall = 'Any',
     [switch]$Keep
 )
 
@@ -213,6 +221,54 @@ function Stop-TestMariaDb([string]$Root, [int]$DbPort, $Process) {
     }
 }
 
+# インストーラー（-UpdateSetup）をサイレントで実行して、既存の XAMPP を更新する。更新した部品は、今回作られた
+# バックアップ（<名前>_backup_<版>_<日時>）から求める。アンインストール情報が登録されたかどうかも確かめる
+function Invoke-SetupUpdate([string]$Root) {
+    $setupLog = Join-Path $WorkDir 'update-setup.log'
+    Write-Host "==> $(Split-Path -Leaf $UpdateSetup) で既存の XAMPP を更新（サイレント）"
+    $started = (Get-Date).AddSeconds(-2)
+    $process = Start-Process -FilePath $UpdateSetup -Wait -PassThru -ArgumentList @(
+        '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$Root`"", "/LOG=`"$setupLog`"")
+    $updateLog = $null
+    if (Test-Path -LiteralPath $setupLog) {
+        $text = [IO.File]::ReadAllText($setupLog)
+        if ($text -match 'XAMPP update: exit code (-?\d+), log ([^\r\n]+)') {
+            $updateLog = $Matches[2].Trim()
+        }
+    }
+    if ($updateLog -and (Test-Path -LiteralPath $updateLog)) {
+        Get-Content -LiteralPath $updateLog | Where-Object { $_ -match '^(==>|完了|\[エラー\])|すでに|更新の必要' } | ForEach-Object { Write-Host "    $_" }
+    }
+    $kit = Join-Path $Root 'xampp-security-update\update-xampp.bat'
+    $ok = ($process.ExitCode -eq 0) -and [bool]$updateLog -and (Test-Path -LiteralPath $kit)
+    Add-Result 'インストーラーで既存の XAMPP を更新' $ok ('終了コード {0}、更新の記録: {1}、xampp-security-update\update-xampp.bat: {2}' -f $process.ExitCode,
+        $(if ($updateLog) { Split-Path -Leaf $updateLog } else { 'なし' }), (Test-Path -LiteralPath $kit))
+    if (-not $ok) {
+        throw "インストーラーでの更新に失敗しました。セットアップのログ: $setupLog"
+    }
+
+    foreach ($prefix in 'php', 'apache', 'mysql', 'phpMyAdmin') {
+        $new = @(Get-ChildItem -LiteralPath $Root -Directory -Filter "${prefix}_backup_*" | Where-Object {
+            $_.Name -match '_(\d{8}-\d{6})$' -and [datetime]::ParseExact($Matches[1], 'yyyyMMdd-HHmmss', $null) -ge $started })
+        if ($new.Count -gt 0) {
+            $script:updated += $prefix
+        }
+    }
+
+    $entries = @(foreach ($hive in 'HKCU:', 'HKLM:') {
+        Get-ChildItem -LiteralPath "$hive\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | Where-Object {
+            $_.PSChildName -like '*_is1' -and ([string]$_.GetValue('InstallLocation')).TrimEnd('\') -ieq $Root.TrimEnd('\') -and
+            [string]$_.GetValue('Publisher') -eq 'xampp-security-update' }
+    })
+    $state = 'Absent'
+    $detail = 'なし'
+    if ($entries.Count -gt 0) {
+        $state = 'Present'
+        $detail = ($entries | ForEach-Object { '{0}（{1}）' -f $_.GetValue('DisplayName'), $_.GetValue('DisplayVersion') }) -join '、'
+    }
+    Add-Result 'アンインストール情報の登録' (($ExpectUninstall -eq 'Any') -or ($ExpectUninstall -eq $state)) "$detail（期待: $ExpectUninstall）"
+}
+
 # 更新で変わりうるファイルの SHA-256 を控える
 function Get-Snapshot([string]$Root) {
     $files = @{}
@@ -300,7 +356,10 @@ try {
         }
         $before = Get-Snapshot $root
         $downloads = Join-Path $repoRoot 'downloads'
-        foreach ($name in $UpdateScripts) {
+        if ($UpdateSetup) {
+            Invoke-SetupUpdate $root
+        }
+        foreach ($name in @($UpdateScripts | Where-Object { -not $UpdateSetup })) {
             Write-Host "==> update-xampp-$name.ps1 を適用"
             $update = & (Join-Path $repoRoot "update-xampp-$name.ps1") -XamppDir $root -DownloadDir $downloads -Yes -PassThru
             $exitCode = $LASTEXITCODE
@@ -673,8 +732,13 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
 if ($before) {
     # 利用者と同じく update-xampp.bat で戻す。PHP の更新が apache\bin に追加した DLL は Apache のバックアップにも入るため、
     # 更新と逆の順（Apache を PHP より先）に戻さないと、その DLL が残る
-    Write-Host '==> update-xampp.bat -Restore'
-    $restore = Invoke-Native 'cmd.exe' @('/d', '/c', "echo.| `"$repoRoot\update-xampp.bat`" -XamppDir `"$root`" -Restore -Yes")
+    # インストーラーで更新したときは、インストーラーが XAMPP のフォルダに残した更新スクリプトで戻す
+    $restoreBat = Join-Path $root 'xampp-security-update\update-xampp.bat'
+    if (-not (Test-Path -LiteralPath $restoreBat)) {
+        $restoreBat = Join-Path $repoRoot 'update-xampp.bat'
+    }
+    Write-Host "==> $restoreBat -Restore"
+    $restore = Invoke-Native 'cmd.exe' @('/d', '/c', "echo.| `"$restoreBat`" -XamppDir `"$root`" -Restore -Yes")
     $order = @([regex]::Matches($restore.Output, '元に戻す: .*\\(\w+)_backup_') | ForEach-Object { $_.Groups[1].Value })
     # 更新したものだけを、更新と逆の順に戻す
     $expectedOrder = @($updated)
