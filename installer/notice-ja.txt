@@ -1,6 +1,6 @@
 ﻿XAMPP {XamppVersion} セキュリティ更新版（非公式）
 
-このセットアップは、XAMPP for Windows {XamppVersion} をもとに、脆弱性のある部品を新しいものに入れ替えた XAMPP を入れます。Apache Friends（XAMPP の開発元）による公式の配布物ではありません。
+このセットアップは、XAMPP for Windows {XamppVersion} をもとに、脆弱性のある部品を新しいものに入れ替えた XAMPP を入れます。インストール先に XAMPP {PhpSeries}.x（PHP {PhpSeries} 系）があるときは、新しく入れずに、その XAMPP を更新します。Apache Friends（XAMPP の開発元）による公式の配布物ではありません。
 
 ■ 入るもの
 ・Apache {ApacheVersion}（Apache Lounge の Windows 版。OpenSSL {OpenSslVersion}）
@@ -12,17 +12,25 @@
 ■ 入らないもの
 Perl、Tomcat、FileZilla Server、Mercury Mail、Webalizer、fake sendmail は、サポートが終わっているか古いため入れません。PHP の enchant 拡張も入りません。
 
-■ XAMPP の初期設定から変えている点（安全のため）
+■ 既存の XAMPP を更新する場合
+インストール先に XAMPP {PhpSeries}.x を指定すると、その XAMPP の Apache、PHP、MariaDB、phpMyAdmin などを、上の版に更新します（すでに新しい部品はそのままにします）。
+・htdocs、設定（php.ini、httpd.conf、my.ini など）、データベースのデータはそのまま残します。設定を変えるのは、PHP を入れ替えるときに php.ini に session.upload_progress.enabled = Off を加えるなど、配布ページの update-xampp.bat と同じものだけです。下の「XAMPP の初期設定から変えている点」は、既存の XAMPP には加えません。
+・入れ替える部品は、XAMPP のフォルダにバックアップ（php_backup_* など）を取ってから更新します。MariaDB のデータは新しい版に移行します。
+・更新前に戻すときは、XAMPP のフォルダの xampp-security-update\update-xampp.bat を -Restore を付けて実行してください。
+・更新の前に、XAMPP コントロールパネルで Apache と MySQL を Stop してください。
+
+■ XAMPP の初期設定から変えている点（新しく入れる場合）
 ・/php-cgi/ で php-cgi.exe を公開しません（PHP は Apache のモジュールとして動くため不要です）。
 ・/cgi-bin/ と、ダッシュボードの phpinfo.php は、この PC からだけ使えます。
 ・MariaDB は 127.0.0.1 だけで待ち受けます（ほかの PC からは接続できません）。
-元に戻すときは、apache\conf\httpd.conf、apache\conf\extra\httpd-xampp.conf、mysql\bin\my.ini の「xampp-security-update installer」と書いたコメントの箇所を編集してください。
+・PHP の zip 拡張を有効にしています（ZipArchive を使うアプリのため）。
+元に戻すときは、apache\conf\httpd.conf、apache\conf\extra\httpd-xampp.conf、mysql\bin\my.ini の「xampp-security-update installer」と書いたコメントの箇所と、php\php.ini の extension=zip を編集してください。
 
 ■ 注意
 ・XAMPP は開発用の環境です。MariaDB の root にはパスワードが設定されていません（XAMPP と同じ）。インターネットには公開しないでください。
-・HTTPS 用の証明書（localhost 用の自己署名証明書）は、インストールのときにこの PC だけの鍵で作ります。
-・自分だけにインストールした場合は、インストール先を、インストールしたユーザー・SYSTEM・Administrators だけが変更できるようにします。
-・インストール先は、空白や日本語を含まないフォルダにしてください。既に XAMPP があるフォルダには入れられません。既存の XAMPP を更新するときは、配布ページの update-xampp.bat を使ってください。
+・HTTPS 用の証明書（localhost 用の自己署名証明書）は、新しく入れるときに、この PC だけの鍵で作ります。
+・自分だけに新しく入れた場合は、インストール先を、インストールしたユーザー・SYSTEM・Administrators だけが変更できるようにします。
+・インストール先は、空白や日本語を含まないフォルダにしてください。
 ・Microsoft Visual C++ 再頒布可能パッケージ（x64）14.51 以上が必要です。
 
 ■ ライセンス

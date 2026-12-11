@@ -68,14 +68,16 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 
 | 状況 | 使うもの |
 | --- | --- |
-| すでに XAMPP 8.5.x、8.2.x を使っている | [更新スクリプト](#既存の-xampp-を更新する)（`update-xampp.bat`） |
-| これから XAMPP を入れる | [インストーラー](#新しく入れる)（XAMPP 8.5.13 版。PHP 8.2 が必要な場合は 8.2.12 版） |
+| これから XAMPP を入れる | [インストーラー](#インストーラー)（XAMPP 8.5.13 版。PHP 8.2 が必要な場合は 8.2.12 版） |
+| すでに XAMPP 8.5.x を使っている | XAMPP 8.5.13 版の[インストーラー](#既存の-xampp-をインストーラーで更新する)で、その XAMPP のフォルダを指定する（または[更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)） |
+| すでに XAMPP 8.2.x を使っている | XAMPP 8.2.12 版の[インストーラー](#既存の-xampp-をインストーラーで更新する)で、その XAMPP のフォルダを指定する（または[更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)） |
 
+- インストーラーでの更新と更新スクリプト（`update-xampp.bat`）は、同じ処理です。インストーラーは、更新に使う公式の配布物も同梱しているので、インターネットにつながっていなくても更新できます。
 - XAMPP 8.5.x（8.5.13 より前）では、PHP も 8.5.13 に入れ替えます。
-- XAMPP 8.3.x / 8.4.x では、PHP は入れ替えません（PHP が 2026 年 11 月の修正版の 8.3.37 / 8.4.28 以降であることだけを確かめます）。Apache、MariaDB などの更新はできますが、動作は XAMPP 8.5.13 と 8.2.12 でだけ確かめています。
-- XAMPP 8.0 / 8.1 系（PHP 8.0 / 8.1）は、PHP 本体のサポートが終わっていて修正版が出ないため対象外です。新しい XAMPP に移行するか、インストーラーで入れ直してください。
+- XAMPP 8.3.x / 8.4.x は、更新スクリプトでだけ更新できます。PHP は入れ替えません（PHP が 2026 年 11 月の修正版の 8.3.37 / 8.4.28 以降であることだけを確かめます）。Apache、MariaDB などの更新はできますが、動作は XAMPP 8.5.13 と 8.2.12 でだけ確かめています。
+- XAMPP 8.0 / 8.1 系（PHP 8.0 / 8.1）は、PHP 本体のサポートが終わっていて修正版が出ないため対象外です。新しい XAMPP に移行するか、インストーラーで別のフォルダに入れ直してください。
 
-## 既存の XAMPP を更新する
+## 既存の XAMPP を更新スクリプトで更新する
 
 1. XAMPP コントロールパネルで Apache と MySQL を Stop します。サービスとして登録している場合は、サービスも停止します。
 2. [Releases](../../releases) から `xampp-security-update-*.zip` をダウンロードして、好きな場所に展開します。
@@ -194,14 +196,21 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 
 `update-xampp.bat` に付けたオプションは、それを受け付ける部品のスクリプトにだけ渡します（たとえば `-NoHarden` は PHP だけ）。
 
-## 新しく入れる
+## インストーラー
 
-[Releases](../../releases) のインストーラーを実行します。
+[Releases](../../releases) のインストーラーを実行します。インストール先に、XAMPP のないフォルダを指定すると新しく入れ、同じ系列の XAMPP があるフォルダを指定すると、その XAMPP を更新します。
 
-| インストーラー | 中身 |
-| --- | --- |
-| `xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe` | 公式の XAMPP 8.5.13 をもとに、Apache と MariaDB などを更新したもの（おすすめ） |
-| `xampp-8.2.12-php8.2.36-apache2.4.72-mariadb11.4.14-setup.exe` | XAMPP 8.2.12 をもとに、PHP、Apache、MariaDB、phpMyAdmin などを更新したもの（PHP 8.2 が必要な場合） |
+| インストーラー | 中身 | 更新できる XAMPP |
+| --- | --- | --- |
+| `xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe` | 公式の XAMPP 8.5.13 をもとに、Apache と MariaDB などを更新したもの（おすすめ） | XAMPP 8.5.x（PHP 8.5 系） |
+| `xampp-8.2.12-php8.2.36-apache2.4.72-mariadb11.4.14-setup.exe` | XAMPP 8.2.12 をもとに、PHP、Apache、MariaDB、phpMyAdmin などを更新したもの（PHP 8.2 が必要な場合） | XAMPP 8.2.x（PHP 8.2 系） |
+
+- 既定のインストール先は `C:\xampp` です。空白や日本語を含むフォルダは使えません。
+- Microsoft Visual C++ 再頒布可能パッケージ（x64）14.51 以上が必要です。入っていない場合は、セットアップがダウンロードページを案内します。
+- 既存の XAMPP の更新に使う公式の配布物（約 155 MB）を同梱しているため、インストーラーは約 250 MB あります。
+- セットアップにはコード署名がないため、Windows の SmartScreen の警告が出ることがあります。その場合は、Releases に載せている SHA-256 と照合してから、「詳細情報」→「実行」を選んでください。
+
+### 新しく入れる
 
 | 部品 | 内容 |
 | --- | --- |
@@ -209,22 +218,34 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 | 選択 | MariaDB（10.11.20 か 11.4.14）、phpMyAdmin 5.2.3 |
 | 入らない | Perl、Tomcat、FileZilla Server、Mercury Mail、Webalizer、fake sendmail（サポートが終わっているか古いため）、PHP の enchant 拡張 |
 
-- 既定のインストール先は `C:\xampp` です。空白や日本語を含むフォルダと、すでに XAMPP があるフォルダには入れられません。
 - 2 つのインストーラーは別の製品として登録されるので、別のフォルダに並べて入れることもできます。
 - 管理者権限は必須ではありません。自分だけにインストールした場合は、インストール先を、インストールしたユーザー・SYSTEM・Administrators だけが変更できるようにします（`C:\` の直下に作ったフォルダは、既定では同じ PC のほかのユーザーも変更できるため）。すべてのユーザー向けにインストールした場合は、共用を前提に、継承したアクセス権のままにします。
 - HTTPS 用の証明書は、インストールのときにこの PC だけの鍵で作ります。
-- 安全のため、XAMPP の初期設定から次の点を変えています。元に戻すときは、`apache\conf\httpd.conf`、`apache\conf\extra\httpd-xampp.conf`、`mysql\bin\my.ini` の「xampp-security-update installer」と書いたコメントの箇所を編集してください。
+- XAMPP の初期設定から次の点を変えています。元に戻すときは、`apache\conf\httpd.conf`、`apache\conf\extra\httpd-xampp.conf`、`mysql\bin\my.ini` の「xampp-security-update installer」と書いたコメントの箇所と、`php\php.ini` の `extension=zip` を編集してください。
   - `/php-cgi/` で `php-cgi.exe` を公開しない（PHP は Apache のモジュールとして動くため不要です）
   - `/cgi-bin/` と、ダッシュボードの `phpinfo.php` は、この PC からだけ使える
   - MariaDB は 127.0.0.1 だけで待ち受ける（ほかの PC からは接続できません）
-- Microsoft Visual C++ 再頒布可能パッケージ（x64）14.51 以上が必要です。入っていない場合は、セットアップがダウンロードページを案内します。
-- セットアップにはコード署名がないため、Windows の SmartScreen の警告が出ることがあります。その場合は、Releases に載せている SHA-256 と照合してから、「詳細情報」→「実行」を選んでください。
+  - PHP の zip 拡張を有効にする（ZipArchive を使うアプリのため。公式の XAMPP では無効）
+
+### 既存の XAMPP をインストーラーで更新する
+
+1. XAMPP コントロールパネルで Apache と MySQL を Stop します。サービスとして登録している場合は、サービスも停止します。
+2. インストーラーを実行し、インストール先にその XAMPP のフォルダ（例: `C:\xampp`）を指定します。「この XAMPP を更新しますか？」と表示されたら「はい」を選びます。Apache や MySQL が動いていると、止めるように案内します。
+3. 更新しているあいだは、更新スクリプトの画面が開きます（数分かかります。閉じないでください）。
+4. 終わったら、XAMPP コントロールパネルで Apache と MySQL を Start します。
+
+- 行うことは [更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)（`update-xampp.bat`）と同じです。部品ごとにバックアップ（`php_backup_*` など）を取ってから入れ替え、MariaDB のデータは新しい版に移行します。すでに新しい部品はそのままにします。
+- htdocs、設定（`php.ini`、`httpd.conf`、`my.ini` など）、データベースのデータは残します。設定を変えるのは更新スクリプトと同じもの（PHP を入れ替えるときに `php.ini` に `session.upload_progress.enabled = Off` を加えるなど）だけで、[新しく入れる](#新しく入れる)場合の初期設定の変更（zip 拡張を含む）は加えません。
+- 更新の記録は、XAMPP のフォルダの `xampp-security-update\update-<日時>.log` に残ります。更新前に戻すときは、同じフォルダの `update-xampp.bat -Restore` を実行します。
+- 更新できるのは同じ系列の XAMPP だけです（8.5.13 版は XAMPP 8.5.x、8.2.12 版は XAMPP 8.2.x）。ほかの XAMPP のフォルダを指定すると、何も変えずに止まります。
+- 公式の XAMPP など、このインストーラー以外で入れた XAMPP を更新した場合は、このインストーラーのアンインストーラーを登録しません（その XAMPP は、元の方法でアンインストールしてください）。このインストーラーで入れた XAMPP を更新した場合は、登録を新しい版にします。
+- サイレントインストール（`/VERYSILENT /SUPPRESSMSGBOXES /DIR=C:\xampp`）でも更新できます。更新に失敗した場合、セットアップは終了コード 10 で終わります。
 
 ## 注意
 
 - PHP 8.2 系のサポートは 2026 年 12 月 31 日で終わります。それ以降は修正版が出ないため、XAMPP 8.5.13 版への移行を検討してください。
 - XAMPP は開発用の環境です。MariaDB の root にはパスワードが設定されていません（XAMPP と同じ）。インターネットには公開しないでください。
-- 更新スクリプトは、既存の XAMPP の設定（`/php-cgi/` や `/cgi-bin/` の公開、MariaDB の待ち受けなど）を変えません。ほかの PC から接続できるネットワークで使う場合は、[新しく入れる](#新しく入れる)場合と同じ変更を検討してください。
+- 既存の XAMPP の更新（インストーラー、更新スクリプト）では、その XAMPP の設定（`/php-cgi/` や `/cgi-bin/` の公開、MariaDB の待ち受けなど）を変えません。ほかの PC から接続できるネットワークで使う場合は、[新しく入れる](#新しく入れる)場合と同じ変更を検討してください。
 - MariaDB 11.4 の `mysql.exe` でパスワードなしの root に接続すると、「--ssl-verify-server-cert is disabled」という警告が出ます。動作に問題はありません。
 - PHP 2026 年 10 月以降の修正版では、`memory_limit` を大きく超えるメモリー確保（既定では 2 倍。`memory_limit` が 1GB を超える場合は +1GB）で、エラー処理を待たずにプロセスを終了する仕組みが加わりました。上限は新しい設定 `memory_hard_limit_percent` で変えられます。よく使う関数の大きな確保は通常の Fatal error で止まりますが、この上限に当たった場合、XAMPP（Apache + mod_php）では Apache の子プロセスごと終了し、そのとき処理中だった他のリクエストも切断されます。
 - Apache の中で動く PHP の openssl 拡張と curl 拡張は、`apache\bin` にある Apache 側の OpenSSL を使います。PHP だけを更新した場合、この OpenSSL は元のままです。
@@ -237,8 +258,9 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 | --- | --- |
 | `update-xampp.ps1` | `update-xampp.bat` の本体です。部品ごとのスクリプトを順に（`-Restore` では逆の順に）実行し、オプションは受け付けるスクリプトにだけ渡します。 |
 | `build-package.ps1` | もとにする XAMPP（`-Base 8.2.12` か `8.5.13`）の部品を更新した一式の zip を `dist` フォルダに作ります（`-PhpOnly` で PHP だけ）。8.2.12 は公式の zip を SourceForge から取得します（SHA-256 を照合）。8.5.13 は公式がインストーラーしか配布していないため、下の手順で作った zip を `-BaseZip` で渡します（インストール先に合わせて書き換えられたパスを、公式の zip と同じ書き方に戻します）。MariaDB のデータの移行では、MariaDB を 127.0.0.1 の空いているポートで一時的に起動します。 |
-| `build-installer.ps1` | `build-package.ps1` の作業フォルダから、Inno Setup（6.3 以降）でインストーラーを作ります（`-Base` は `build-package.ps1` と同じもの）。新しく入れる場合の設定の強化（`/php-cgi/` を公開しないなど）は、このときにインストーラーに入れる設定ファイルだけに加えます。 |
-| `tests\smoke-test.ps1` | XAMPP 一式の zip またはインストール済みのフォルダで、Apache を `127.0.0.1:8080` / `8443` に、MariaDB を 127.0.0.1 の空いているポートに一時的に起動し、PHP、Apache、MariaDB、phpMyAdmin の動作を確かめます。`-ApplyUpdate` では、元の MariaDB にデータを書き込んで強制終了させてから更新スクリプトを適用し、データの移行と、`update-xampp.bat -Restore` で更新前とまったく同じに戻ることも確かめます。 |
+| `build-installer.ps1` | `build-package.ps1` の作業フォルダから、Inno Setup（6.3 以降）でインストーラーを作ります（`-Base` は `build-package.ps1` と同じもの）。新しく入れる場合の設定の強化（`/php-cgi/` を公開しないなど）と zip 拡張は、このときにインストーラーに入れる設定ファイルだけに加えます。既存の XAMPP の更新に使う更新スクリプトと、その版の更新に使う公式の配布物（`downloads` フォルダにあるもの）も同梱します。 |
+| `installer\run-update.ps1` | インストーラーが既存の XAMPP を更新するときに実行します。`update-xampp.ps1` を確認なしで実行し、画面の出力をログにも残します。 |
+| `tests\smoke-test.ps1` | XAMPP 一式の zip またはインストール済みのフォルダで、Apache を `127.0.0.1:8080` / `8443` に、MariaDB を 127.0.0.1 の空いているポートに一時的に起動し、PHP、Apache、MariaDB、phpMyAdmin の動作を確かめます。`-ApplyUpdate` では、元の MariaDB にデータを書き込んで強制終了させてから更新スクリプトを適用し、データの移行と、`update-xampp.bat -Restore` で更新前とまったく同じに戻ることも確かめます。`-UpdateSetup` を付けると、更新スクリプトの代わりにインストーラーで更新します。 |
 | `tests\installer-test.ps1` | インストーラーを確認用のフォルダにサイレントでインストールし、中身、インストール先のアクセス権、動作を確かめてからアンインストールします。 |
 | `tests\sandbox-test.ps1` | Windows サンドボックス（使い捨ての Windows）を起動し、その中で公式の XAMPP のインストール、更新スクリプトの適用、インストーラーの確認などを行います（`tests\sandbox-inside.ps1` を中で実行します）。この PC の XAMPP やレジストリには触れません。Windows の機能の「Windows サンドボックス」を有効にしておく必要があります。 |
 
@@ -258,7 +280,20 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 # インストーラーの確認（サンドボックスの中で、Visual C++ ランタイムがないときに断ることも確かめる）
 .\tests\sandbox-test.ps1 -Steps VcCheck, VcRedist, InstallerTest -Setup .\dist\xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe `
     -VcRedist .\downloads\vcredist\vc_redist.x64.exe -InstallerTestArgs @{ ExpectedVersion = '8.5.13'; ExpectedMariaDbVersion = '10.11.20' }
+
+# インストーラーでの更新の確認（公式の XAMPP 8.2.12 の zip を C:\xampp に入れ、8.5.13 版が断ることと、8.2.12 版で更新できることを確かめる）
+.\tests\sandbox-test.ps1 -Steps VcRedist, OfficialZip, RefuseSetup, Update -VcRedist .\downloads\vcredist\vc_redist.x64.exe `
+    -OfficialZip .\downloads\xampp-windows-x64-8.2.12-0-VS16.zip -OtherSetup .\dist\xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe `
+    -UpdateSetup .\dist\xampp-8.2.12-php8.2.36-apache2.4.72-mariadb11.4.14-setup.exe -UpdateArgs @{ ExpectUninstall = 'Absent' }
+
+# 画面で操作したときの更新の確認（公式の XAMPP 8.5.13 の PHP を 8.5.12 に戻し、8.5.13 版のインストーラーのボタンを押して更新したあと、
+# 動作を確かめる。各画面は結果のフォルダの gui-*.png に残る）
+.\tests\sandbox-test.ps1 -Steps VcRedist, Official, OldPhp, GuiUpdate, Observe -VcRedist .\downloads\vcredist\vc_redist.x64.exe `
+    -OfficialInstaller .\downloads\official\xampp-windows-x64-8.5.13-0-VS17-installer.exe -OldPhpZip .\downloads\test\php-8.5.12-Win32-vs17-x64.zip `
+    -UpdateSetup .\dist\xampp-8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20-setup.exe -ObserveArgs @{ ExpectedVersion = '8.5.13'; ExpectedMariaDbVersion = '10.11.20' }
 ```
+
+Windows サンドボックスの中では、セットアップの画面の日本語が □ で表示されます（メッセージボックスと、更新スクリプトの画面は正しく表示されます）。
 
 公式の XAMPP 8.5.13 のインストーラーは、SourceForge が公開している MD5（`b88f4fd2d775effe560a75957fd41502`）と一致したものを使ってください。
 

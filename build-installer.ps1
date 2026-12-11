@@ -10,6 +10,11 @@
       core        Apache、PHP、XAMPP コントロールパネルなど（必須）
       mariadb     MariaDB（mysql フォルダと mysql_start.bat / mysql_stop.bat）
       phpmyadmin  phpMyAdmin
+      update      既存の XAMPP を更新するときに使うもの。更新スクリプト（scripts）と、その版の XAMPP の更新に使う
+                  公式の配布物（files。downloads フォルダから写す）
+
+    セットアップは、インストール先に同じ系列の XAMPP があると、新しく入れずに update の更新スクリプトでその XAMPP を
+    更新します（htdocs、設定、データベースのデータは残します）。
 
     次のものは入れません。
       - サポートが終わっている、または古い部品: Perl、Tomcat、FileZilla Server、Mercury Mail、Webalizer、fake sendmail
@@ -17,11 +22,12 @@
       - php\windowsXamppPhp（公式の XAMPP に入っている、使われていない PHP の写し）
       - HTTPS 用の証明書と秘密鍵（インストールのときに、その PC だけの鍵で作る）
 
-    新しく入れる場合に限り、次の設定を強化します（既存の XAMPP の更新スクリプトでは、設定は変えません）。
+    新しく入れる場合に限り、次の設定を強化します（既存の XAMPP の更新では、設定は変えません）。
       - /php-cgi/ で php-cgi.exe を公開しない（httpd-xampp.conf の ScriptAlias をコメントにする）
       - /cgi-bin/ は、この PC からだけ使えるようにする（httpd.conf）
       - dashboard の phpinfo.php は、この PC からだけ見られるようにする（httpd-xampp.conf）
       - MariaDB は 127.0.0.1 だけで待ち受ける（my.ini の bind-address）
+    また、新しく入れる場合は php.ini の zip 拡張を有効にします（ZipArchive を使うアプリのため）。
 
 .PARAMETER Base
     もとにする XAMPP の版（8.2.12 か 8.5.13）。build-package.ps1 の -Base と同じものを指定します。
@@ -147,6 +153,56 @@ function Set-InstallerHardening([string]$Parts) {
         'bind-address="127.0.0.1"') 'MariaDB は 127.0.0.1 だけで待ち受ける'
 }
 
+# 新しく入れる場合の php.ini で、zip 拡張を有効にする。Apache から読み込めない DLL がないことも確かめる
+function Enable-InstallerExtension([string]$Parts) {
+    $core = Join-Path $Parts 'core'
+    Edit-ConfigOnce (Join-Path $core 'php\php.ini') '(?m)^;extension=zip[ \t]*(?=\r?\n)' 'extension=zip' 'PHP の zip 拡張を有効にする'
+    $missing = Find-ApacheMissingDependency $core
+    if (@($missing.Add).Count -gt 0 -or @($missing.Unresolved).Count -gt 0) {
+        throw ('Apache から読み込めない DLL があります: {0}' -f ((@($missing.Add) + @($missing.Unresolved)) -join ', '))
+    }
+}
+
+# 既存の XAMPP の更新に使うもの（update\scripts と update\files）を作る。files には、更新スクリプトが使う公式の配布物
+# （各スクリプトの File）のうち、この版の XAMPP の更新に使うもの（PHP と MariaDB は、作業フォルダと同じ系列のもの）を写す
+function New-UpdateKit([string]$Parts, $Versions) {
+    $scripts = Join-Path $Parts 'update\scripts'
+    $files = Join-Path $Parts 'update\files'
+    New-Item -ItemType Directory -Force -Path $scripts, $files | Out-Null
+    $names = @(Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object { $_.Name -like 'update-xampp*' -and $_.Extension -in '.ps1', '.bat' } | ForEach-Object Name) +
+        @('xampp-update-common.ps1', 'README.md', 'LICENSE')
+    foreach ($name in $names) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $scripts -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer\run-update.ps1') -Destination $scripts -Force
+
+    $phpSeries = ($Versions.Php -split '\.')[0..1] -join '.'
+    $mariaDbSeries = ($Versions.MariaDb -split '\.')[0..1] -join '.'
+    $wanted = @()
+    foreach ($script in @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'update-xampp-*.ps1' -File)) {
+        foreach ($match in [regex]::Matches([IO.File]::ReadAllText($script.FullName), "(?m)^\s*File\s*=\s*'([^']+)'")) {
+            $file = $match.Groups[1].Value
+            if ($file -match '^php-(\d+\.\d+)\.' -and $Matches[1] -ne $phpSeries) {
+                continue
+            }
+            if ($file -match '^mariadb-(\d+\.\d+)\.' -and $Matches[1] -ne $mariaDbSeries) {
+                continue
+            }
+            $wanted += $file
+        }
+    }
+    $downloads = Join-Path $PSScriptRoot 'downloads'
+    foreach ($file in @($wanted | Select-Object -Unique)) {
+        $path = Join-Path $downloads $file
+        if (-not (Test-Path -LiteralPath $path)) {
+            throw "更新に使う配布物が downloads フォルダにありません: $file（update-xampp.bat を一度実行するなどして用意してください）"
+        }
+        Copy-Item -LiteralPath $path -Destination $files -Force
+        Write-Info ('{0}（{1:N0} MB）' -f $file, ((Get-Item -LiteralPath $path).Length / 1MB))
+    }
+    return $phpSeries
+}
+
 function Get-VersionText([string]$Path, [int]$Parts) {
     $version = ((Get-Item -LiteralPath $Path).VersionInfo.FileVersion -split ' ')[0].Trim()
     return ($version -split '\.')[0..($Parts - 1)] -join '.'
@@ -230,8 +286,12 @@ try {
 
     Write-Step '新しく入れる場合の設定の強化'
     Set-InstallerHardening $parts
+    Enable-InstallerExtension $parts
 
-    foreach ($part in 'core', 'mariadb', 'phpmyadmin') {
+    Write-Step '既存の XAMPP の更新に使うもの'
+    $phpSeries = New-UpdateKit $parts $versions
+
+    foreach ($part in 'core', 'mariadb', 'phpmyadmin', 'update') {
         $files = @(Get-ChildItem -LiteralPath (Join-Path $parts $part) -File -Recurse)
         Write-Info ('{0,-11} {1,6} ファイル、{2,6:N0} MB' -f $part, $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
     }
@@ -240,6 +300,7 @@ try {
     $notice = Join-Path $parts 'notice-ja.txt'
     New-NoticeFile (Join-Path $PSScriptRoot 'installer\notice-ja.txt') $notice @{
         XamppVersion      = $Base
+        PhpSeries         = $phpSeries
         ApacheVersion     = $versions.Apache
         OpenSslVersion    = $versions.OpenSsl
         PhpVersion        = $versions.Php
@@ -259,6 +320,8 @@ try {
     $name = 'xampp-{0}-php{1}-apache{2}-mariadb{3}-setup' -f $Base, $versions.Php, $versions.Apache, $versions.MariaDb
     $defines = @(
         "/DStageDir=$parts"
+        "/DUpdateKitDir=$(Join-Path $parts 'update')"
+        "/DPhpSeries=$phpSeries"
         "/DNoticeFile=$notice"
         "/DAppGuid=$($Installers[$Base].AppGuid)"
         "/DXamppVersion=$Base"
