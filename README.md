@@ -35,6 +35,8 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 
 「更新後」の版は、上流で修正版が出ると自動で新しくなります。自動で新しくした部品の修正内容は、各リリースのリリースノートと、「主な理由」のリンクを見てください。
 
+Apache Friends は、公式の XAMPP を作り直しています（インストーラーのファイル名の末尾が `-2` のもの）。作り直した 8.5.13 は Apache 2.4.72（OpenSSL 3.5.10）と MariaDB 10.11.20 になっていますが、PHP は 8.5.13 のままです。この作り直し版も、更新スクリプトとインストーラーで更新できます（すでに新しい部品はそのままにして、PHP などを入れ替えます）。上の表の「XAMPP 8.5.13」の列は、最初に出た版（ファイル名の末尾が `-0`）のものです。
+
 ## 背景
 
 このリポジトリを作ったとき（2026 年 12 月）の経緯です。
@@ -65,6 +67,7 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 - XAMPP 8.2.12 の phpMyAdmin 5.2.1 には、5.2.2 で修正された XSS などの脆弱性（PMASA-2025-1〜3）があります。
 - XAMPP の PEAR（`php\pear`。PHP の include_path に入っています）の Archive_Tar 1.4.0 には、細工した tar の展開でファイルを書き換えられる脆弱性（CVE-2020-36193、CVE-2021-32610 など）があります。Archive_Tar で信頼できない tar を展開するアプリや、`pear install` を使う場合に影響します。
 - XAMPP 8.5.13 の Archive_Tar も 1.4.0 のままで、PHP 8.5 では読み込んだ時点で Fatal error（Cannot use result of built-in function in write context）になり、使えません。1.6.0 にすると動きます。
+- PEAR は終了し、pear.php.net は過去の配布物を残すだけになりました（`pear install` で新しい版は入りません）。Archive_Tar の開発は GitHub の [pear/Archive_Tar](https://github.com/pear/Archive_Tar) で続いています。PEAR の部品を使うアプリは、Composer（Packagist）への移行を検討してください。
 - PHP の curl 拡張と openssl 拡張は、外部のサイトにつなぐときの証明書の検証に `apache\bin\curl-ca-bundle.crt` を使います（`php.ini` の `curl.cainfo` と `openssl.cafile`）。XAMPP 8.2.12 のものは 2022 年 4 月の版で、その後に Mozilla が信頼をやめた TrustCor、E-Tugra、Entrust などのルート証明書が残っています。XAMPP 8.5.13 のものは curl.se の 2026-11-05 版です。どちらも、curl.se の最新の 2026-12-03 版にします。
 
 ### Apache から curl 拡張を読み込めない問題（brotlidec.dll）
@@ -138,6 +141,8 @@ update-xampp.bat -XamppDir D:\tools\xampp
 PHP を入れ替えない場合（すでに新しい場合や、8.3 / 8.4 系の修正版の場合）は、4〜6 のうち必要なものだけを、`php` フォルダをバックアップしてから行います。Archive_Tar と CA バンドルを取得できなかった場合は、注意を表示してその 2 つだけを飛ばします（あとでもう一度実行すると更新します）。
 
 ### Apache の更新で行うこと（update-xampp-apache.bat）
+
+Apache がすでに入れ替え先と同じ版の場合は、同梱の OpenSSL が入れ替え先より古いか、系列が違うとき（Apache Lounge が同じ版の Apache を新しい OpenSSL で作り直したときなど）だけ、次の手順で入れ替えます。そうでなければ、4 の証明書の確認だけを行います。入れ替え先より新しい版の Apache は入れ替えません。
 
 1. Microsoft Visual C++ 再頒布可能パッケージ（x64）14.51 以上が入っていることを確かめます。入っていない場合は、[最新版](https://aka.ms/vc14/vc_redist.x64.exe) をインストールしてから実行してください（Apache Lounge は最新版を勧めています。この Apache が使う関数は、すべて 14.51 にあることを確かめています）。
 2. Apache Lounge の Windows 版（<!--v:Apache:File-->`httpd-2.4.72-261209-Win64-VS18.zip`<!--/v-->）を取得し、Apache Lounge が公開している SHA-256 と照合します。Apache Lounge は最新版しか置かないため、取得できない場合は、このリポジトリのリリースに置いた同じ zip を使います。
@@ -327,10 +332,10 @@ Windows サンドボックスの中では、セットアップの画面の日本
    - Apache と MariaDB は、新しい zip が Visual C++ ランタイムから読み込む関数が、今の zip より増えていないことも確かめます（増えていると、インストーラーなどが確かめるランタイムの版を見直す必要があるため）。Apache は、同梱の OpenSSL の系列が変わらないことも確かめます。
    - 入れ替えるものがあれば、更新スクリプトのピンと README の版を書き換えて、`auto-release/<タグ>` ブランチに commit します。
 2. ビルドする（`tools\build-release.ps1`）: 新しい Windows に公式の XAMPP 8.5.13 を入れて書き出し、2 つの一式とインストーラー、更新スクリプトの zip を作り、MariaDB と phpMyAdmin のソースコードを取得します。
-3. 確かめる（`tests\ci-test.ps1`）: 次のことを、それぞれ別の新しい Windows で確かめます。新しく入れる（8.5.13 版、8.2.12 版）、公式の XAMPP 8.5.13 と 8.2.12 をインストーラーで更新する（8.2.12 では、8.5.13 版が断ることも）、公式の XAMPP を更新スクリプトで更新する、前のリリースのインストーラーで入れた XAMPP を更新する。
+3. 確かめる（`tests\ci-test.ps1`）: 次のことを、それぞれ別の新しい Windows で確かめます。新しく入れる（8.5.13 版、8.2.12 版）、公式の XAMPP 8.5.13 と 8.2.12 をインストーラーで更新する（8.2.12 では、8.5.13 版が断ることも）、Apache Friends が作り直した公式の XAMPP 8.5.13 をインストーラーで更新する（すでに新しい部品はそのままにすることも）、公式の XAMPP を更新スクリプトで更新する、前のリリースのインストーラーで入れた XAMPP を更新する。
 4. 公開する（`tools\publish-release.ps1`）: すべて合格したら、main をそのブランチまで進め、Apache を入れ替えた場合はミラーのリリースを作ってから、`xampp-8.5.13-8.2.12-<日付>` のタグでリリースを公開して Latest にし、前のリリースの先頭に新しいリリースへの案内を足します。
 
-次のものは自動では入れ替えず、`auto-release` ラベルの Issue で知らせます。公式の XAMPP の新しい版、phpMyAdmin の新しい系列、PEAR の Archive_Tar、PHP の系列のサポート終了、上流のビルドの作り方（Visual Studio の版）の変化、同じファイル名のまま SHA-256 が変わったもの、上記の確認で問題が見つかったもの。上流を調べられないときと、自動リリースが途中で失敗したときも Issue で知らせます。
+次のものは自動では入れ替えず、`auto-release` ラベルの Issue で知らせます。公式の XAMPP の新しい版と作り直し版（Apache Friends のダウンロードページの Windows 版の表で調べ、`tools\pins.ps1` の `ReviewedBuild` より新しい作り直しを知らせます）、phpMyAdmin の新しい系列、PEAR の Archive_Tar（PEAR は終了したため、GitHub の pear/Archive_Tar のリリースで調べます）、PHP の系列のサポート終了、上流のビルドの作り方（Visual Studio の版）の変化、同じファイル名のまま SHA-256 が変わったもの、上記の確認で問題が見つかったもの。上流を調べられないときと、自動リリースが途中で失敗したときも Issue で知らせます。
 
 - 自動のリリースには、main にあるものがそのまま入ります。main は、いつ公開されてもよい状態にしておいてください。
 - 手で動かすときは、Actions の「自動リリース」の Run workflow で、`auto`（新しい版があれば公開まで）、`dry-run`（公開せずに下書きのリリースまで）、`rebuild`（今の版のままビルドと確認だけ）を選びます。`ci/` で始まるブランチに push すると、そのブランチで `dry-run` を行います。
@@ -369,3 +374,5 @@ PHP の Windows 版に同梱されている LGPL の DLL（enchant 拡張と gli
 - [phpMyAdmin のダウンロード](https://www.phpmyadmin.net/downloads/)
 - [PHP for Windows のダウンロード](https://www.php.net/downloads.php?os=windows)
 - [XAMPP for Windows（SourceForge）](https://sourceforge.net/projects/xampp/files/XAMPP%20Windows/)
+- [XAMPP のダウンロード（Apache Friends）](https://www.apachefriends.org/download.html)
+- [PEAR の Archive_Tar（GitHub）](https://github.com/pear/Archive_Tar)

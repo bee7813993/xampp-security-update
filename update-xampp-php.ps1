@@ -1,15 +1,14 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の PHP を、脆弱性を修正した公式の PHP（8.2 系は 8.2.36、8.5 系は 8.5.13）に入れ替えます。
+    XAMPP for Windows の PHP を、脆弱性を修正した公式の PHP（入れ替え先の版は、下の $Releases）に入れ替えます。
 
 .DESCRIPTION
     php.net が配布している公式の Windows 版 PHP（スレッドセーフ版、x64）を用意して SHA-256 を照合し、
     XAMPP の php フォルダに上書きします。php.ini や PEAR など、XAMPP 独自のファイルはそのまま残ります。
 
-      - PHP 8.2 系（XAMPP 8.2.x）は 8.2.36 にする。8.2.35 より前は 2026 年 10 月の PHP2Shell
-        （CVE-2026-109618 / CVE-2026-109619）の、8.2.36 より前は 11 月の 13 件（CVE-2026-129496 など）の影響を受ける
-      - PHP 8.5 系（XAMPP 8.5.x）は 8.5.13 にする
-      - PHP 8.3 / 8.4 系は入れ替えない。2026 年 11 月の修正版（8.3.37 / 8.4.28）以降なら下の追加の更新だけを行い、
+      - PHP 8.2 系（XAMPP 8.2.x）と 8.5 系（XAMPP 8.5.x）は、それぞれの系列の入れ替え先の版にする
+        （修正された脆弱性は、$Releases の Fixes と README を参照）
+      - PHP 8.3 / 8.4 系は入れ替えない。下の $FixedVersions の版以降なら下の追加の更新だけを行い、
         それより古ければ止まる（公式の XAMPP の最新版に更新してください）
 
     XAMPP は、Apache から PHP の拡張を読み込めるよう、拡張が使う DLL の一部（ICU、libssh2 など）を
@@ -17,7 +16,7 @@
     （curl 拡張が使う brotlidec.dll など）を追加します。
 
     あわせて、XAMPP に同梱の古いものを 2 つ更新します。
-      - PEAR の Archive_Tar（php\pear）を 1.6.0 にする。XAMPP 8.2.12 の 1.4.0 には CVE-2020-36193 などの脆弱性がある
+      - PEAR の Archive_Tar（php\pear）を下の $ArchiveTar の版にする。XAMPP の 1.4.0 には CVE-2020-36193 などの脆弱性がある
       - PHP が外部サイトの証明書の検証に使う CA バンドル（apache\bin\curl-ca-bundle.crt）を、curl.se の新しいものにする。
         XAMPP に同梱のもの（と、このスクリプトの以前の版が入れたもの）から変わっている（自分で CA を足した）場合は置き換えない
 
