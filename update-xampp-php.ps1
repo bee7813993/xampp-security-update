@@ -131,7 +131,10 @@ $ArchiveTar = @{
     Time    = '14:50:47'
     File    = 'Archive_Tar-1.6.0.tgz'
     Sha256  = 'F856095F64BB3FFA44F870202FFCA8F4E6ECEEF3CB74674F12BE3362FAAFA7D3'
-    Urls    = @('https://download.pear.php.net/package/Archive_Tar-1.6.0.tgz')
+    Urls    = @(
+        'https://pear.php.net/get/Archive_Tar-1.6.0.tgz'
+        'https://download.pear.php.net/package/Archive_Tar-1.6.0.tgz'
+    )
 }
 # php.ini の curl.cainfo と openssl.cafile が指す CA バンドル。curl.se が Mozilla のデータから作っているもので、
 # SHA-256 は curl.se が公開している値。Known は、XAMPP に同梱のものと、このスクリプトの以前の版が入れたものの
