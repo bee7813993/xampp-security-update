@@ -83,6 +83,7 @@ $ExcludedDirs = @(
 $ExcludedFiles = @(
     'catalina_service.bat', 'catalina_start.bat', 'catalina_stop.bat'
     'filezilla_setup.bat', 'filezilla_start.bat', 'filezilla_stop.bat'
+    'filezilla_service.bat'  # XAMPP 8.6.0 の新しい FileZilla Server 用
     'mercury_start.bat', 'mercury_stop.bat'
     'mysql_start.bat', 'mysql_stop.bat'
     'php\glib-2.dll', 'php\gmodule-2.dll', 'php\gobject-2.dll', 'php\libenchant2.dll', 'php\ext\php_enchant.dll'
@@ -127,10 +128,17 @@ function Edit-ConfigOnce([string]$Path, [string]$Pattern, [string]$Replacement, 
 # 新しく入れる場合だけの設定の強化。パスは XAMPP の書き方（/xampp/...）のままで、インストールのときに install.php が書き換える。
 function Set-InstallerHardening([string]$Parts) {
     $xamppConf = Join-Path $Parts 'core\apache\conf\extra\httpd-xampp.conf'
-    Edit-ConfigOnce $xamppConf '(?m)^ScriptAlias /php-cgi/ "/xampp/php/"[ \t]*(?=\r?\n)' (
-        '# Disabled by the xampp-security-update installer: PHP runs as mod_php, so php-cgi.exe{NL}' +
-        '# does not need to be reachable over HTTP. Uncomment this only if you switch to PHP-CGI.{NL}' +
-        '#ScriptAlias /php-cgi/ "/xampp/php/"') '/php-cgi/ で php-cgi.exe を公開しない'
+    $xamppText = [IO.File]::ReadAllText($xamppConf, [Text.Encoding]::GetEncoding(28591))
+    if ($xamppText -notmatch '(?m)^[ \t]*ScriptAlias[ \t]+/php-cgi/' -and $xamppText -match '(?m)^[ \t]*#[ \t]*ScriptAlias[ \t]+/php-cgi/') {
+        # XAMPP 8.6.0 からは、公式の XAMPP でもコメントになっている
+        Write-Info '/php-cgi/ で php-cgi.exe を公開しない（公式の XAMPP で、すでにコメントになっている）'
+    }
+    else {
+        Edit-ConfigOnce $xamppConf '(?m)^ScriptAlias /php-cgi/ "/xampp/php/"[ \t]*(?=\r?\n)' (
+            '# Disabled by the xampp-security-update installer: PHP runs as mod_php, so php-cgi.exe{NL}' +
+            '# does not need to be reachable over HTTP. Uncomment this only if you switch to PHP-CGI.{NL}' +
+            '#ScriptAlias /php-cgi/ "/xampp/php/"') '/php-cgi/ で php-cgi.exe を公開しない'
+    }
     Edit-ConfigOnce $xamppConf '(<Directory "/xampp/htdocs/xampp">(?:(?!</Directory>)[\s\S])*?</Directory>)' (
         '$1{NL}{NL}' +
         '# Added by the xampp-security-update installer: phpinfo.php shows the paths and settings{NL}' +

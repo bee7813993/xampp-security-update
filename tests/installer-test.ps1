@@ -118,7 +118,7 @@ try {
     Add-Result '入るべきもの' ($missing.Count -eq 0) $(if ($missing.Count) { 'ありません: ' + ($missing -join ', ') } else { "$($present.Count) 項目すべてあり" })
 
     $absent = 'perl', 'tomcat', 'FileZillaFTP', 'MercuryMail', 'webalizer', 'sendmail', 'catalina_start.bat', 'filezilla_start.bat',
-        'mercury_start.bat', 'php\glib-2.dll', 'php\libenchant2.dll', 'php\ext\php_enchant.dll', 'php\lib\enchant', 'php\windowsXamppPhp'
+        'filezilla_service.bat', 'mercury_start.bat', 'php\glib-2.dll', 'php\libenchant2.dll', 'php\ext\php_enchant.dll', 'php\lib\enchant', 'php\windowsXamppPhp'
     $found = @($absent | Where-Object { Test-Path -LiteralPath (Join-Path $InstallDir $_) })
     Add-Result '入らないもの' ($found.Count -eq 0) $(if ($found.Count) { '残っています: ' + ($found -join ', ') } else { "$($absent.Count) 項目すべてなし" })
 
