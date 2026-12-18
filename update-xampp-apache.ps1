@@ -1,11 +1,12 @@
 ﻿<#
 .SYNOPSIS
-    XAMPP for Windows の Apache を、Apache Lounge の Apache 2.4.72（Win64、VS18 ビルド、OpenSSL 3.5.10）に入れ替えます。
+    XAMPP for Windows の Apache を、Apache Lounge の Apache（Win64、VS18 ビルド。版と同梱の OpenSSL は下の $Release）に
+    入れ替えます。
 
 .DESCRIPTION
-    Apache 2.4.72 では、critical 1 件（mod_http2）を含む 14 件の脆弱性が修正されました。公式の XAMPP 8.5.13 の
-    Apache 2.4.71 も、これらの影響を受けます（XAMPP 8.2.12 の Apache 2.4.58 は、さらに多くの脆弱性の影響を受け、
-    同梱の OpenSSL 3.1.3 もサポートが終わっています）。Apache Lounge の Windows 版を用意して SHA-256 を照合し、
+    公式の XAMPP の Apache は、入れ替え先の版で修正された脆弱性の影響を受けます（XAMPP 8.2.12 の Apache 2.4.58 は
+    多数の脆弱性の影響を受け、同梱の OpenSSL 3.1.3 もサポートが終わっています。修正された脆弱性は README と
+    Apache の脆弱性の一覧を参照してください）。Apache Lounge の Windows 版を用意して SHA-256 を照合し、
     apache フォルダの bin、modules、include、lib とライセンス文書だけを上書きします。設定（conf）と、XAMPP が
     apache\bin に置いている PHP 用の DLL はそのまま残ります。
 
@@ -18,7 +19,8 @@
          （XAMPP 付属の証明書は 1024 ビット鍵のため、OpenSSL 3.5 では読み込めず Apache が起動しなくなる）
       7. httpd.exe -v と httpd.exe -t で確認する
 
-    Apache がすでに 2.4.72 の場合は、証明書が弱ければ作り直しだけを行います。
+    Apache がすでに入れ替え先と同じ版でも、同梱の OpenSSL が入れ替え先より古いか、系列が違う場合（Apache Lounge が同じ版の
+    Apache を新しい OpenSSL で作り直したときなど）は、入れ替えます。そうでなければ、証明書が弱いときに作り直しだけを行います。
 
 .PARAMETER XamppDir
     XAMPP のフォルダ。省略すると C:\xampp を使い、なければ各ドライブ直下の \xampp を探します。
@@ -91,6 +93,40 @@ $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 # Apache Lounge の zip から上書きする範囲（conf、htdocs、logs などは XAMPP のものを残す）
 $OverlayDirs = 'bin', 'modules', 'include', 'lib'
 $OverlayFiles = 'ABOUT_APACHE.txt', 'CHANGES.txt', 'INSTALL.txt', 'LICENSE.txt', 'NOTICE.txt'
+
+# Apache に同梱の OpenSSL の版（apache\bin\openssl.exe、なければ libssl の DLL の版）。分からなければ $null
+function Get-ApacheOpenSslVersion([string]$ApacheDir) {
+    $exe = Join-Path $ApacheDir 'bin\openssl.exe'
+    if (Test-Path -LiteralPath $exe) {
+        $result = Invoke-Native $exe @('version')
+        if ($result.ExitCode -eq 0 -and $result.Output -match 'OpenSSL (\d+\.\d+\.\d+)') {
+            return $Matches[1]
+        }
+    }
+    foreach ($dll in @(Get-ChildItem -LiteralPath (Join-Path $ApacheDir 'bin') -Filter 'libssl-*.dll' -File -ErrorAction SilentlyContinue)) {
+        if ([string]$dll.VersionInfo.ProductVersion -match '(\d+\.\d+\.\d+)') {
+            return $Matches[1]
+        }
+    }
+    return $null
+}
+
+# Apache の版が入れ替え先と同じときに、同梱の OpenSSL を理由に入れ替えるか。入れ替えるなら理由を返す
+# （Apache Lounge が同じ版を新しい OpenSSL で作り直したときと、系列の違う OpenSSL の Apache のとき）
+function Get-OpenSslReplaceReason([string]$Installed) {
+    $installedVersion = ConvertTo-Version $Installed
+    if (-not $installedVersion) {
+        return $null
+    }
+    $target = [version]$Release.OpenSsl
+    if ($installedVersion.Major -ne $target.Major -or $installedVersion.Minor -ne $target.Minor) {
+        return "同梱の OpenSSL $Installed は、入れ替え先の OpenSSL $($Release.OpenSsl) と系列が違うため、入れ替えて $($target.Major).$($target.Minor) 系にそろえます。"
+    }
+    if ($installedVersion -lt $target) {
+        return "同梱の OpenSSL $Installed は、入れ替え先の OpenSSL $($Release.OpenSsl) より古いため、入れ替えます。"
+    }
+    return $null
+}
 
 function Get-ApacheVersion([string]$ApacheDir) {
     $exe = Join-Path $ApacheDir 'bin\httpd.exe'
@@ -371,7 +407,12 @@ function Invoke-Update {
     if (-not $current) {
         throw "Apache（apache\bin\httpd.exe）が見つかりません。XAMPP のフォルダか確認してください: $root"
     }
-    Write-Info "いまの Apache      : $current"
+    $currentOpenSsl = Get-ApacheOpenSslVersion $apacheDir
+    $currentText = $current
+    if ($currentOpenSsl) {
+        $currentText = "$current（OpenSSL $currentOpenSsl）"
+    }
+    Write-Info "いまの Apache      : $currentText"
     Write-Info "入れ替え後の Apache: $($Release.Version)（Apache Lounge、OpenSSL $($Release.OpenSsl)）"
 
     $currentVersion = ConvertTo-Version $current
@@ -382,7 +423,15 @@ function Invoke-Update {
         }
         Write-Note 'バージョン系列が違いますが、-Force が指定されているため続行します。'
     } elseif ($currentVersion -ge $targetVersion -and -not $Force) {
-        return Invoke-CertificateRepair $root $current
+        # 新しい版の Apache は入れ替えない（版を下げない）。同じ版なら、同梱の OpenSSL が古いか系列が違うときだけ入れ替える
+        $reason = $null
+        if ($currentVersion -eq $targetVersion) {
+            $reason = Get-OpenSslReplaceReason $currentOpenSsl
+        }
+        if (-not $reason) {
+            return Invoke-CertificateRepair $root $current
+        }
+        Write-Note $reason
     }
 
     if (-not $Staging) {
@@ -491,7 +540,7 @@ function Invoke-Update {
             Write-Host '元に戻すには、update-xampp-apache.bat -Restore を実行してください。'
         }
     } else {
-        Write-Host "完了しました: Apache $current -> $($Release.Version)" -ForegroundColor Green
+        Write-Host "完了しました: Apache $currentText -> $($Release.Version)（OpenSSL $($Release.OpenSsl)）" -ForegroundColor Green
     }
     if (-not $Staging) {
         Write-Host 'XAMPP コントロールパネルで Apache を Start してください。'
@@ -505,6 +554,8 @@ function Invoke-Update {
         XamppDir    = $root
         FromVersion = $current
         ToVersion   = $Release.Version
+        FromOpenSsl = $currentOpenSsl
+        ToOpenSsl   = $Release.OpenSsl
         Backup      = $backup
         Updated     = $overlay.Updated
         Added       = $overlay.Added
