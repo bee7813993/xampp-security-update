@@ -95,13 +95,19 @@ try {
         Write-Info $pin.File
     }
     foreach ($base in $XamppBases.Keys) {
-        $info = $XamppBases[$base].Download
-        $folder = $downloads
-        if ($info.File -like '*.exe') {
-            $folder = Join-Path $downloads 'official'
+        # 作り直し版（Rebuild）は確認だけに使う。ここで取得しておくと、確認の段階はキャッシュから使える
+        $downloadsOfBase = @($XamppBases[$base].Download)
+        if ($XamppBases[$base].ContainsKey('Rebuild')) {
+            $downloadsOfBase += $XamppBases[$base].Rebuild
         }
-        Save-VerifiedFile $info.Urls (Join-Path $folder $info.File) $info.Sha256
-        Write-Info $info.File
+        foreach ($info in $downloadsOfBase) {
+            $folder = $downloads
+            if ($info.File -like '*.exe') {
+                $folder = Join-Path $downloads 'official'
+            }
+            Save-VerifiedFile $info.Urls (Join-Path $folder $info.File) $info.Sha256
+            Write-Info $info.File
+        }
     }
 
     $exportDir = Join-Path $RepoRoot 'work\ci\export-8.5.13'

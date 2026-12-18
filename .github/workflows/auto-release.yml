@@ -64,7 +64,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode || 'auto' }}
-          MIN_AGE_HOURS: ${{ github.event_name == 'push' && '0' || inputs.min_age_hours || '24' }}
+          # inputs.min_age_hours の 0 は式の中では偽になるので、文字列にしてから選ぶ
+          MIN_AGE_HOURS: ${{ github.event_name == 'push' && '0' || github.event_name == 'workflow_dispatch' && format('{0}', inputs.min_age_hours) || '24' }}
         run: |
           [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
           .\tools\ci-check.ps1 -Mode $env:MODE -MinAgeHours ([int]$env:MIN_AGE_HOURS)
@@ -133,6 +134,7 @@ jobs:
           - new-8.5.13
           - new-8.2.12
           - official-8.5.13
+          - rebuilt-8.5.13
           - official-8.2.12
           - scripts-8.5.13
           - scripts-8.2.12

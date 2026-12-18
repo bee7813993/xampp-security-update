@@ -91,6 +91,8 @@ try {
         $tests += [IO.File]::ReadAllText($file.FullName) | ConvertFrom-Json
     }
     $expected = @('new-8.5.13', 'new-8.2.12', 'official-8.5.13', 'official-8.2.12', 'scripts-8.5.13', 'scripts-8.2.12')
+    # 公式の XAMPP の作り直し版からの更新（tools\pins.ps1 の Rebuild があるもの）
+    $expected += @($XamppBases.Keys | Where-Object { $XamppBases[$_].ContainsKey('Rebuild') } | ForEach-Object { "rebuilt-$_" })
     if ($PreviousTag) {
         $expected += 'previous-8.5.13', 'previous-8.2.12'
     }
@@ -109,6 +111,14 @@ try {
     }
     $notes = New-ReleaseNotes -Pins $pins -PreviousPins $previousPins -PreviousTag $PreviousTag -Tag $Tag -Repository $repository `
         -Files $files -Tests $tests -Commits (Get-ReleaseCommit $PreviousTag $Sha) -RunnerOs $info.RunnerOs
+    # 前のリリースへの案内に書く、変わった部品（タイトルの「（自動作成）」は付けない）
+    $changeSummary = $Title
+    if ($previousPins) {
+        $changeTitle = Get-ChangeTitle (Compare-Pins $previousPins $pins)
+        if ($changeTitle) {
+            $changeSummary = "$changeTitle への更新"
+        }
+    }
     $notesFile = Join-Path $ReleaseDir 'release-notes.md'
     Write-Utf8File $notesFile $notes
     Add-StepSummary ("### リリースノート（$Tag）`n`n" + $notes)
@@ -124,7 +134,7 @@ try {
         }
         if ($PreviousTag) {
             Write-Info "公開するときは、$PreviousTag の先頭に次の案内を足します:"
-            Write-Info (Get-SupersededNote $Tag $repository $Title)
+            Write-Info (Get-SupersededNote $Tag $repository $changeSummary)
         }
         Add-StepSummary "下書きのリリース: $($url.Trim())"
         exit 0
@@ -170,7 +180,7 @@ try {
             $body = (Invoke-Gh @('release', 'view', $PreviousTag, '--repo', $repository, '--json', 'body') | ConvertFrom-Json).body
             if (-not $body.Contains("/releases/tag/$Tag)")) {
                 $bodyFile = Join-Path $ReleaseDir 'previous-notes.md'
-                Write-Utf8File $bodyFile ((Get-SupersededNote $Tag $repository $Title) + $body)
+                Write-Utf8File $bodyFile ((Get-SupersededNote $Tag $repository $changeSummary) + $body)
                 Invoke-Gh @('release', 'edit', $PreviousTag, '--repo', $repository, '--notes-file', $bodyFile) | Out-Null
             }
         } catch {

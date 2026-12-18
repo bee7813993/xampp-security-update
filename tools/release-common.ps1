@@ -153,6 +153,37 @@ function Invoke-HttpJson([string]$Url) {
     return (Invoke-HttpText $Url) | ConvertFrom-Json
 }
 
+# GitHub の API。GitHub Actions では GH_TOKEN を付けて、回数の制限にかからないようにする
+function Invoke-GitHubApi([string]$Path) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $headers = @{ 'User-Agent' = $UserAgent; 'Accept' = 'application/vnd.github+json' }
+    if ($env:GH_TOKEN) {
+        $headers['Authorization'] = "Bearer $env:GH_TOKEN"
+    }
+    $url = "https://api.github.com/$Path"
+    $failure = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -Headers $headers -TimeoutSec 60
+            $content = $response.Content
+            if ($content -is [byte[]]) {
+                $content = [Text.Encoding]::UTF8.GetString($content)
+            }
+            return $content | ConvertFrom-Json
+        } catch {
+            $failure = $_.Exception.Message
+            Start-Sleep -Seconds (10 * $attempt)
+        }
+    }
+    throw "$url を取得できません: $failure"
+}
+
+# HTML の一部を、タグを除いた 1 行の文字列にする
+function ConvertFrom-HtmlText([string]$Html) {
+    $text = [Net.WebUtility]::HtmlDecode([regex]::Replace($Html, '<[^>]+>', ' '))
+    return ([regex]::Replace($text, '\s+', ' ')).Trim()
+}
+
 # 更新日時（Last-Modified）。取れなければ $null
 function Get-HttpLastModified([string]$Url) {
     try {
@@ -362,22 +393,61 @@ function Get-UpstreamCaBundle {
     }
 }
 
-# PEAR の Archive_Tar（新しい版が出たら、人が確かめて入れ替える）
+# PEAR の Archive_Tar（新しい版が出たら、人が確かめて入れ替える）。PEAR は 2026 年に終了し、pear.php.net は過去の配布物を
+# 残すだけになったため、開発が続いている GitHub の pear/Archive_Tar のリリースで調べる
 function Get-UpstreamArchiveTar {
-    $version = (Invoke-HttpText 'https://pear.php.net/rest/r/archive_tar/latest.txt').Trim()
+    $release = Invoke-GitHubApi 'repos/pear/Archive_Tar/releases/latest'
+    $version = ([string]$release.tag_name).TrimStart('v')
     Assert-VersionText $version 'Archive_Tar'
-    return [pscustomobject]@{ Missing = $false; Version = $version }
+    return [pscustomobject]@{ Missing = $false; Version = $version; Url = [string]$release.html_url; ReleasedAt = [string]$release.published_at }
 }
 
-# Apache Friends が配布している公式の XAMPP for Windows の版
+# Apache Friends が配布している公式の XAMPP for Windows。ダウンロードページの Windows 版の表の行ごとに、版、作り直しの番号
+# （インストーラーのファイル名の末尾の番号。xampp-windows-x64-8.5.13-2-VS17-installer.exe の 2）、同梱の部品（What's Included?）を読む
 function Get-UpstreamXampp {
     $page = Invoke-HttpText 'https://www.apachefriends.org/download.html'
-    $versions = @([regex]::Matches($page, 'xampp-windows-x64-(\d+\.\d+\.\d+)-\d+-VS\d+-installer\.exe') | ForEach-Object { $_.Groups[1].Value } |
-        Select-Object -Unique | Sort-Object @{ Expression = { [version]$_ } })
-    if ($versions.Count -eq 0) {
+    $installer = 'xampp-windows-x64-(\d+\.\d+\.\d+)-(\d+)-V[SC]\d+-installer\.exe'
+    $rows = @()
+    foreach ($match in [regex]::Matches($page, '(?s)<tr>\s*<td[^>]*>\s*(\d+\.\d+\.\d+) / PHP \d+\.\d+\.\d+\s*</td>(.*?)</tr>')) {
+        $rest = $match.Groups[2].Value
+        $link = [regex]::Match($rest, 'href="([^"]*/XAMPP%20Windows/[^"]*?(' + $installer + '))"')
+        if (-not $link.Success) {
+            continue
+        }
+        $includes = ''
+        $notes = [regex]::Match($rest, 'data-dropdown="([^"]+)"')
+        if ($notes.Success) {
+            $block = [regex]::Match($page, '(?s)id="' + [regex]::Escape($notes.Groups[1].Value) + '"[^>]*>(.*?)</(?:div|ul)>')
+            if ($block.Success) {
+                $includes = ConvertFrom-HtmlText $block.Groups[1].Value
+            }
+        }
+        $rows += [pscustomobject]@{ Version = $link.Groups[3].Value; Build = [int]$link.Groups[4].Value; File = $link.Groups[2].Value; Includes = $includes }
+    }
+    if ($rows.Count -eq 0) {
+        # 表の形が変わったときは、インストーラーのファイル名だけから読む
+        foreach ($match in [regex]::Matches($page, $installer)) {
+            $rows += [pscustomobject]@{ Version = $match.Groups[1].Value; Build = [int]$match.Groups[2].Value; File = $match.Value; Includes = '' }
+        }
+    }
+    if ($rows.Count -eq 0) {
         throw 'Apache Friends のダウンロードページから、XAMPP for Windows の版を読めません。'
     }
-    return [pscustomobject]@{ Missing = $false; Versions = $versions }
+    # 同じ版が複数あれば、作り直しの番号がいちばん大きいもの
+    $latest = @($rows | Group-Object Version | ForEach-Object { @($_.Group | Sort-Object Build -Descending)[0] } | Sort-Object @{ Expression = { [version]$_.Version } })
+    return [pscustomobject]@{ Missing = $false; Versions = @($latest | ForEach-Object Version); Rows = $latest }
+}
+
+# もとにする公式の XAMPP $Base の、確かめ済みの作り直しの番号（tools\pins.ps1 の ReviewedBuild。なければ、使っている配布物のファイル名の番号）
+function Get-ReviewedXamppBuild([string]$Base) {
+    $info = $XamppBases[$Base]
+    if ($info.ContainsKey('ReviewedBuild')) {
+        return [int]$info.ReviewedBuild
+    }
+    if ($info.Download.File -match '^xampp-windows-x64-\d+\.\d+\.\d+-(\d+)-') {
+        return [int]$Matches[1]
+    }
+    return 0
 }
 
 # PHP の系列ごとのサポート期限（php.net）
@@ -569,21 +639,40 @@ function Get-UpdatePlan($Pins, $Upstream, [int]$MinAgeHours, [DateTimeOffset]$No
     $tar = $Upstream.ArchiveTar
     if ($tar -and (Compare-VersionText $tar.Version $Pins.ArchiveTar.Version) -gt 0) {
         $plan.Manual += New-ManualItem "archivetar-$($tar.Version)" "PEAR の Archive_Tar $($tar.Version) が出ました" (
-            "PEAR の Archive_Tar $($tar.Version) が出ました（このリポジトリは $($Pins.ArchiveTar.Version)）。pear.php.net は SHA-256 を公開していないため、" +
-            "配布物を GitHub の pear/Archive_Tar のタグと照らし合わせてから、手で update-xampp-php.ps1 の `$ArchiveTar を更新してください。`n`n" +
-            "https://pear.php.net/package/Archive_Tar")
+            "GitHub の pear/Archive_Tar に $($tar.Version) が出ました（このリポジトリは $($Pins.ArchiveTar.Version)）。PEAR は終了したため、" +
+            "pear.php.net に新しい版の配布物（.tgz）は出ません。リリースノートで修正の内容（セキュリティの修正か、新しい PHP への対応か）を確かめ、" +
+            "入れ替えるときは、GitHub のタグの Archive/Tar.php を使うように update-xampp-php.ps1 の `$ArchiveTar を手で更新してください。`n`n" +
+            $(if ($tar.PSObject.Properties['Url'] -and $tar.Url) { $tar.Url } else { 'https://github.com/pear/Archive_Tar/releases' }))
     }
 
     $xampp = $Upstream.Xampp
     if ($xampp) {
-        foreach ($version in @($xampp.Versions)) {
+        $rows = @()
+        if ($xampp.PSObject.Properties['Rows']) {
+            $rows = @($xampp.Rows)
+        } else {
+            $rows = @($xampp.Versions | ForEach-Object { [pscustomobject]@{ Version = $_; Build = 0; File = ''; Includes = '' } })
+        }
+        $newestBase = @($XamppBases.Keys | Sort-Object @{ Expression = { [version]$_ } } -Descending)[0]
+        foreach ($row in $rows) {
+            $version = $row.Version
+            $included = ''
+            if ($row.Includes) {
+                $included = "`n`n配布ページに書かれている同梱の部品: $($row.Includes)"
+            }
             $newer = @($XamppBases.Keys | Where-Object { (Get-SeriesText $_) -eq (Get-SeriesText $version) -and (Compare-VersionText $version $_) -gt 0 })
-            $newestBase = @($XamppBases.Keys | Sort-Object @{ Expression = { [version]$_ } } -Descending)[0]
             if ($newer.Count -gt 0 -or (Compare-VersionText (Get-SeriesText $version) (Get-SeriesText $newestBase)) -gt 0) {
                 $plan.Manual += New-ManualItem "xampp-$version" "公式の XAMPP $version が出ました" (
                     "Apache Friends が XAMPP for Windows $version を公開しました。もとにする XAMPP の更新（build-package.ps1 の `$Bases、" +
                     "tools\pins.ps1 の `$XamppBases、インストーラーなど）は自動では行いません。`n`n" +
-                    "それまでの間も、今の版（$($XamppBases.Keys -join ' / ')）をもとにした部品の更新は自動で続けます。`n`nhttps://www.apachefriends.org/download.html")
+                    "それまでの間も、今の版（$($XamppBases.Keys -join ' / ')）をもとにした部品の更新は自動で続けます。$included`n`nhttps://www.apachefriends.org/download.html")
+            }
+            if ($XamppBases.Contains($version) -and $row.Build -gt (Get-ReviewedXamppBuild $version)) {
+                $plan.Manual += New-ManualItem "xampp-rebuild-$version-$($row.Build)" "公式の XAMPP $version の作り直し版（$version-$($row.Build)）が出ました" (
+                    "Apache Friends が XAMPP for Windows $version を作り直しました（$($row.File)）。同梱の部品が変わっている可能性があります。`n`n" +
+                    "この作り直し版の XAMPP を、更新スクリプトとインストーラーで更新できるかを確かめてから、tools\pins.ps1 の `$XamppBases の " +
+                    "ReviewedBuild を $($row.Build) にしてください（Rebuild に配布物を書くと、自動リリースの確認に作り直し版からの更新が加わります）。" +
+                    "$included`n`nhttps://www.apachefriends.org/download.html")
             }
         }
     }

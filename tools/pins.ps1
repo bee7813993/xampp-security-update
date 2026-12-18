@@ -22,6 +22,16 @@ $XamppBases = [ordered]@{
             Sha256 = 'C23B29639715D3A9800DC86B0274F6CACC4B5114556F474A84F42D4CBBA7E640'
             Urls   = @('https://downloads.sourceforge.net/project/xampp/XAMPP%20Windows/8.5.13/xampp-windows-x64-8.5.13-0-VS17-installer.exe')
         }
+        # Apache Friends の作り直し版（インストーラーのファイル名の末尾の番号）。ReviewedBuild までは確かめ済みで、自動リリースは
+        # これより新しい作り直しを Issue で知らせる。Rebuild は、作り直し版の XAMPP からの更新の確認（tests\ci-test.ps1 の
+        # rebuilt-8.5.13）に使う（Apache Friends が公開している MD5 は 79e5baf44dfb4de1ddfe085281e722e3、
+        # SHA-1 は 30907be34cc01579f5fb1d7f50c428a7d64cb354）
+        ReviewedBuild = 2
+        Rebuild       = @{
+            File   = 'xampp-windows-x64-8.5.13-2-VS17-installer.exe'
+            Sha256 = 'DD0DDDAC577A2BB9A3A0BBEADC3D52A64B5C822F2662F339C067451B5EF898A3'
+            Urls   = @('https://downloads.sourceforge.net/project/xampp/XAMPP%20Windows/8.5.13/xampp-windows-x64-8.5.13-2-VS17-installer.exe')
+        }
     }
     '8.2.12' = @{
         PhpSeries     = '8.2'
