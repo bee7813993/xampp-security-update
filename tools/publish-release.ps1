@@ -124,9 +124,9 @@ try {
     # 前のリリースへの案内に書く、変わった部品（タイトルの「（自動作成）」は付けない）
     $changeSummary = $Title
     if ($previousPins) {
-        $changeTitle = Get-ChangeTitle (Compare-Pins $previousPins $pins)
-        if ($changeTitle) {
-            $changeSummary = "$changeTitle への更新"
+        $summary = Get-ReleaseSummary $previousPins $pins
+        if ($summary) {
+            $changeSummary = $summary
         }
     }
     $notesFile = Join-Path $ReleaseDir 'release-notes.md'

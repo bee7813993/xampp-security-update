@@ -375,6 +375,14 @@ try {
         Assert-True ($mirror.Contains("$(Format-JapaneseDate (Get-ApacheBuildDate $pins.Apache.File))ビルド、VS18、OpenSSL $($pins.Apache.OpenSsl)")) 'ミラーの説明が想定と違います。'
         $same = New-ReleaseNotes -Pins $pins -PreviousPins $pins -PreviousTag 'xampp-previous' -Tag $tag -Repository 'example/xampp-security-update' -Files $files -Tests $tests -Commits @() -RunnerOs 'Windows Server'
         Assert-True ($same.Contains('部品の版は、[前のリリース（xampp-previous）]')) '部品の版が変わらないときの文が想定と違います。'
+        # 前のリリースになかった版（いちばん新しい版の PHP の系列がピンにない）は「追加」になる
+        Assert-True ((Get-ReleaseSummary $oldPins $pins) -eq "$title への更新") "要約が想定と違います: $(Get-ReleaseSummary $oldPins $pins)"
+        $withoutNewest = Get-XamppPins $RepoRoot
+        $withoutNewest.Php.Remove($phpSeries)
+        $summary = Get-ReleaseSummary $withoutNewest $pins
+        Assert-True ($summary -eq "XAMPP $newest 版の追加") "版を追加したときの要約が想定と違います: $summary"
+        $added = New-ReleaseNotes -Pins $pins -PreviousPins $withoutNewest -PreviousTag 'xampp-previous' -Tag $tag -Repository 'example/xampp-security-update' -Files $files -Tests $tests -Commits @() -RunnerOs 'Windows Server'
+        Assert-True ($added.Contains("XAMPP $newest 版を追加しました。")) '版を追加したときの文がありません。'
         "{0:N0} 文字、タイトル: $title" -f $notes.Length
     }
 

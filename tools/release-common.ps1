@@ -1231,6 +1231,30 @@ function Compare-Pins($Old, $New) {
     return $changes
 }
 
+# 前のリリースになかった、もとにする XAMPP の版（その版の PHP の系列が、前のリリースのピンにないもの）
+function Get-AddedBase($PreviousPins) {
+    if (-not $PreviousPins) {
+        return @()
+    }
+    return @($XamppBases.Keys | Where-Object { -not $PreviousPins.Php.Contains($XamppBases[$_].PhpSeries) })
+}
+
+# リリースの要約（タイトルと、前のリリースへの案内に使う）。前のリリースになかった版は「追加」とし、その版の PHP は
+# 部品の更新に数えない。例:「PHP 8.5.14 / 8.2.37 への更新」「XAMPP 8.6.0 版の追加と、Archive_Tar 1.6.1 への更新」
+function Get-ReleaseSummary($PreviousPins, $Pins) {
+    $added = @(Get-AddedBase $PreviousPins)
+    $addedSeries = @($added | ForEach-Object { $XamppBases[$_].PhpSeries })
+    $changes = @(Compare-Pins $PreviousPins $Pins | Where-Object { -not ($_.Key -eq 'Php' -and $addedSeries -contains $_.Series) })
+    $parts = @()
+    if ($added.Count -gt 0) {
+        $parts += (Join-JapaneseList @($added | ForEach-Object { "XAMPP $_ 版" })) + 'の追加'
+    }
+    if ($changes.Count -gt 0) {
+        $parts += (Get-ChangeTitle $changes) + ' への更新'
+    }
+    return $parts -join 'と、'
+}
+
 # リリースのタイトルに入れる変化（「PHP 8.5.14 / 8.2.37、MariaDB 10.11.21」など）
 function Get-ChangeTitle($Changes) {
     $groups = [ordered]@{}
@@ -1581,6 +1605,10 @@ function New-ReleaseNotes {
     & $add ''
     & $add '## このリリースで変わったこと'
     & $add ''
+    foreach ($base in @(Get-AddedBase $PreviousPins)) {
+        & $add ('XAMPP {0} 版を追加しました。公式の XAMPP {0} をもとにした一式とインストーラーがあり、XAMPP {1}.x（PHP {2} 系）は、インストーラーでも更新スクリプトでも更新できます。' -f $base, (Get-SeriesText $base), $XamppBases[$base].PhpSeries)
+        & $add ''
+    }
     $changes = @()
     if ($PreviousPins) {
         $changes = @(Compare-Pins $PreviousPins $Pins)

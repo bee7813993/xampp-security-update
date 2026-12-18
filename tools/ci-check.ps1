@@ -111,8 +111,10 @@ try {
     }
 
     $changes = @()
+    $previousPins = $null
     if ($latestTag) {
-        $changes = @(Compare-Pins (Get-PinsAtRef $latestTag) $newPins)
+        $previousPins = Get-PinsAtRef $latestTag
+        $changes = @(Compare-Pins $previousPins $newPins)
     }
     $plan['ReleaseChanges'] = $changes
     Write-Utf8File $PlanFile (ConvertTo-Json -InputObject $plan -Depth 8)
@@ -129,7 +131,7 @@ try {
         $tag += '-dry-run'
     }
     if ($changes.Count -gt 0) {
-        $title = (Get-ChangeTitle $changes) + ' への更新（自動作成）'
+        $title = (Get-ReleaseSummary $previousPins $newPins) + '（自動作成）'
     } else {
         $title = '部品の版の変わらないビルドと確認（dry-run）'
     }

@@ -27,7 +27,7 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 | --- | --- | --- | --- |
 | Apache | 2.4.71（OpenSSL 3.5.9） | 2.4.72（OpenSSL 3.5.10） | 2.4.72 で修正された 14 件の脆弱性（critical 1 件を含む） |
 | MariaDB | 10.11.19 | 10.11.20 | 10.11.20 で修正された 13 件の脆弱性（CVSS は最大 7.5） |
-| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性。1.4.0 は PHP 8.5 では読み込むと Fatal error になり、使えない<!--auto-->（最新: [Archive_Tar 1.6.1](https://github.com/pear/Archive_Tar/releases/tag/1.6.1)）<!--/auto--> |
+| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性。1.4.0 は PHP 8.5 では読み込むと Fatal error になり、使えない |
 | CA バンドル（PHP が証明書の検証に使う） | 2026-11-05 版 | 2026-12-03 版 | curl.se の最新版 |
 | PHP | 8.5.13 | 8.5.14 | <!--auto-->[8.5.14 までの修正](https://www.php.net/ChangeLog-8.php#8.5.14)<!--/auto--> |
 | phpMyAdmin | 5.2.3 | 入れ替えない | 最新版 |
@@ -42,7 +42,7 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 | Apache | 2.4.58（OpenSSL 3.1.3） | 2.4.72（OpenSSL 3.5.10） | 2.4.59〜2.4.72 で修正された多数の脆弱性、OpenSSL 3.1 のサポート終了 |
 | MariaDB | 10.4.32 | 11.4.14 | 10.4 のサポート終了（2024 年 6 月）。11.4 は長期サポート版（2029 年 5 月まで） |
 | phpMyAdmin | 5.2.1 | 5.2.3 | 5.2.2 で修正された XSS などの脆弱性（PMASA-2025-1〜3） |
-| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性<!--auto-->（最新: [Archive_Tar 1.6.1](https://github.com/pear/Archive_Tar/releases/tag/1.6.1)）<!--/auto--> |
+| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性 |
 | CA バンドル（PHP が証明書の検証に使う） | 2022-04-26 版 | 2026-12-03 版 | その後に信頼されなくなったルート証明書が残り、新しいルート証明書がない |
 <!-- /auto:components -->
 
