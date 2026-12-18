@@ -92,24 +92,24 @@ $ProgressPreference = 'SilentlyContinue'
 # 入れ替え先の PHP（系列ごと）。SHA-256 は php.net の releases.json で公開されている値。
 $Releases = @{
     '8.2' = @{
-        Version = '8.2.36'
-        File    = 'php-8.2.36-Win32-vs16-x64.zip'
-        Sha256  = '324a5d297a82e2d8f3748c8a30b61247cb70fa1fc54927f6ccb5d9272ee437f7'
+        Version = '8.2.37'
+        File    = 'php-8.2.37-Win32-vs16-x64.zip'
+        Sha256  = '8ce69a41664895f49445d653895ab43e8601f204b62f8e5528ca9f8acc5f521e'
         Urls    = @(
-            'https://downloads.php.net/~windows/releases/php-8.2.36-Win32-vs16-x64.zip'
-            'https://downloads.php.net/~windows/releases/archives/php-8.2.36-Win32-vs16-x64.zip'
+            'https://downloads.php.net/~windows/releases/php-8.2.37-Win32-vs16-x64.zip'
+            'https://downloads.php.net/~windows/releases/archives/php-8.2.37-Win32-vs16-x64.zip'
         )
-        Fixes   = 'CVE-2026-109618、CVE-2026-109619、CVE-2026-129496 など'
+        Fixes   = 'CVE-2026-109618、CVE-2026-109619、CVE-2026-129496 など。最新の修正は 8.2.37 までの修正（https://www.php.net/ChangeLog-8.php#8.2.37）'
     }
     '8.5' = @{
-        Version = '8.5.13'
-        File    = 'php-8.5.13-Win32-vs17-x64.zip'
-        Sha256  = '792fe1553895ee98f9bc3c9d50c539910f7d0066676a6523207ca91429d4d475'
+        Version = '8.5.14'
+        File    = 'php-8.5.14-Win32-vs17-x64.zip'
+        Sha256  = '4240f63b893efe5c1096a943ad15f2086423e6a72337d8087d33255b8fcc00c3'
         Urls    = @(
-            'https://downloads.php.net/~windows/releases/php-8.5.13-Win32-vs17-x64.zip'
-            'https://downloads.php.net/~windows/releases/archives/php-8.5.13-Win32-vs17-x64.zip'
+            'https://downloads.php.net/~windows/releases/php-8.5.14-Win32-vs17-x64.zip'
+            'https://downloads.php.net/~windows/releases/archives/php-8.5.14-Win32-vs17-x64.zip'
         )
-        Fixes   = 'CVE-2026-129474、CVE-2026-129496 など'
+        Fixes   = 'CVE-2026-129474、CVE-2026-129496 など。最新の修正は 8.5.14 までの修正（https://www.php.net/ChangeLog-8.php#8.5.14）'
     }
 }
 # 入れ替えない系列で、2026 年 11 月の脆弱性が修正された最初の版
