@@ -94,7 +94,8 @@ function New-FakeUpstream($Pins) {
     $ca = $Pins.CaBundle
     $state.CaBundle = [pscustomobject]@{ Missing = $false; Version = $ca.Version; File = $ca.File; Sha256 = $ca.Sha256; Urls = @($ca.Urls); ReleasedAt = $longAgo }
     $state.ArchiveTar = [pscustomobject]@{ Missing = $false; Version = $Pins.ArchiveTar.Version }
-    $state.Xampp = [pscustomobject]@{ Missing = $false; Versions = @($XamppBases.Keys) }
+    $rows = @($XamppBases.Keys | ForEach-Object { [pscustomobject]@{ Version = $_; Build = (Get-ReviewedXamppBuild $_); File = ''; Includes = '' } })
+    $state.Xampp = [pscustomobject]@{ Missing = $false; Versions = @($XamppBases.Keys); Rows = $rows }
     $state.PhpState = [pscustomobject]@{ Missing = $false; Series = [ordered]@{ '8.2' = [pscustomobject]@{ State = 'security'; SecurityEnd = $now.AddDays(20).ToString('o') }; '8.5' = [pscustomobject]@{ State = 'stable'; SecurityEnd = '2029-12-31T00:00:00+00:00' } } }
     return $state
 }
@@ -291,17 +292,27 @@ try {
         $pmaNext = '{0}.0.0' -f ([int]($pins.PhpMyAdmin.Version -split '\.')[0] + 1)
         $fake.PhpMyAdmin.NewerBranches = @($pmaNext)
         $tarNext = '{0}.{1}.0' -f ($pins.ArchiveTar.Version -split '\.')[0], ([int]($pins.ArchiveTar.Version -split '\.')[1] + 1)
-        $fake.ArchiveTar = [pscustomobject]@{ Missing = $false; Version = $tarNext }
+        $fake.ArchiveTar = [pscustomobject]@{ Missing = $false; Version = $tarNext; Url = "https://github.com/pear/Archive_Tar/releases/tag/$tarNext" }
+        # 公式の XAMPP: 系列の新しい版（もとにする 2 つの系列のそれぞれ）、新しい系列、もとにする版の作り直し、関係のない古い系列
         $xamppPatch = Step-Version $newest 1
         $xamppMinor = '{0}.{1}.0' -f ($newest -split '\.')[0], ([int]($newest -split '\.')[1] + 1)
         $xamppOlder = '{0}.{1}.30' -f ($newest -split '\.')[0], ([int]($newest -split '\.')[1] - 1)
-        $fake.Xampp = [pscustomobject]@{ Missing = $false; Versions = @($xamppOlder, $newest, $xamppPatch, $xamppMinor) }
+        $otherBase = @($XamppBases.Keys)[-1]
+        $otherPatch = Step-Version $otherBase 1
+        $rebuild = (Get-ReviewedXamppBuild $newest) + 1
+        $fake.Xampp = [pscustomobject]@{ Missing = $false; Versions = @(); Rows = @(
+            [pscustomobject]@{ Version = $xamppOlder; Build = 0; File = ''; Includes = '' }
+            [pscustomobject]@{ Version = $otherPatch; Build = 0; File = ''; Includes = '' }
+            [pscustomobject]@{ Version = $newest; Build = $rebuild; File = "xampp-windows-x64-$newest-$rebuild-VS17-installer.exe"; Includes = 'Includes: Apache 2.4.99, OpenSSL 9.9.9' }
+            [pscustomobject]@{ Version = $xamppPatch; Build = 0; File = ''; Includes = '' }
+            [pscustomobject]@{ Version = $xamppMinor; Build = 0; File = ''; Includes = '' }
+        ) }
         $fake.PhpState.Series[$otherSeries] = [pscustomobject]@{ State = 'eol'; SecurityEnd = $now.AddDays(-1).ToString('o') }
         $fake.Errors = @([pscustomobject]@{ Source = 'Apache Friends'; Message = 'テスト' })
         $plan = Get-UpdatePlan $pins $fake 24 $now
         $ids = @($plan.Manual | ForEach-Object Id)
         $expected = @("php-toolset-$phpSeries-$phpNewer", "hash-MariaDb-$otherMaria-$($m.Version)", "apache-series-$apacheMajor", "phpmyadmin-$pmaNext",
-            "archivetar-$tarNext", "xampp-$xamppPatch", "xampp-$xamppMinor", "php-eol-$otherSeries")
+            "archivetar-$tarNext", "xampp-$xamppPatch", "xampp-$xamppMinor", "xampp-$otherPatch", "xampp-rebuild-$newest-$rebuild", "php-eol-$otherSeries")
         if ($fake.MariaDb[$mariaSeries]) {
             $expected += "older-MariaDb-$mariaSeries"
         }
@@ -312,6 +323,10 @@ try {
         Assert-True ((@($plan.Waiting | ForEach-Object { "$($_.Kind)$($_.Series)" }) -join ',') -eq "Php$otherSeries") '待つものが想定と違います。'
         Assert-True (@($plan.Errors).Count -eq 1) '調べられなかったものが引き継がれていません。'
         Assert-True (@($plan.Manual | Where-Object { $_.Title -notlike '`[自動リリース`] *' }).Count -eq 0) 'Issue の題名の形が違います。'
+        $rebuildItem = @($plan.Manual | Where-Object { $_.Id -eq "xampp-rebuild-$newest-$rebuild" })[0]
+        Assert-True ($rebuildItem.Body.Contains('Includes: Apache 2.4.99, OpenSSL 9.9.9')) '作り直し版の Issue に、同梱の部品が書かれていません。'
+        $tarItem = @($plan.Manual | Where-Object { $_.Id -eq "archivetar-$tarNext" })[0]
+        Assert-True ($tarItem.Body.Contains("https://github.com/pear/Archive_Tar/releases/tag/$tarNext")) 'Archive_Tar の Issue に、GitHub のリリースが書かれていません。'
         "人が確かめるもの $($ids.Count) 件、待つもの 1 件"
     }
 

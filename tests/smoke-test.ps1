@@ -55,6 +55,7 @@ param(
     [string]$Base = '8.2.12',
     [string]$ExpectedVersion,
     [string]$ExpectedApacheVersion,
+    [string]$ExpectedOpenSslVersion,
     [string]$ExpectedMariaDbVersion,
     [string]$ExpectedPhpMyAdminVersion,
     [string]$ExpectedArchiveTarVersion,
@@ -82,6 +83,7 @@ if (-not $WorkDir) { $WorkDir = Join-Path $repoRoot 'work\smoke' }
 $expected = Get-ExpectedVersion $repoRoot $Base
 if (-not $ExpectedVersion) { $ExpectedVersion = $expected.Php }
 if (-not $ExpectedApacheVersion) { $ExpectedApacheVersion = $expected.Apache }
+if (-not $ExpectedOpenSslVersion) { $ExpectedOpenSslVersion = $expected.OpenSsl }
 if (-not $ExpectedMariaDbVersion) { $ExpectedMariaDbVersion = $expected.MariaDb }
 if (-not $ExpectedPhpMyAdminVersion) { $ExpectedPhpMyAdminVersion = $expected.PhpMyAdmin }
 if (-not $ExpectedArchiveTarVersion) { $ExpectedArchiveTarVersion = $expected.ArchiveTar }
@@ -541,6 +543,13 @@ echo json_encode(array('ok' => $ok, 'notices' => $notices));
     $apacheExe = Get-Item -LiteralPath (Join-Path $root 'apache\bin\httpd.exe')
     $apacheVersion = ($apacheExe.VersionInfo.FileVersion -split ' ')[0]
     Add-Result 'Apache のバージョン' ($apacheVersion -eq $ExpectedApacheVersion) $apacheVersion
+    # Apache に同梱の OpenSSL（Apache の中で動く PHP の openssl 拡張と curl 拡張も使う）
+    $openSsl = Invoke-Native (Join-Path $root 'apache\bin\openssl.exe') @('version')
+    $openSslVersion = $openSsl.Output.Trim()
+    if ($openSsl.Output -match 'OpenSSL (\d+\.\d+\.\d+)') {
+        $openSslVersion = $Matches[1]
+    }
+    Add-Result 'Apache の OpenSSL のバージョン' ($openSslVersion -eq $ExpectedOpenSslVersion) $openSslVersion
 
     $info = $probe.Body | ConvertFrom-Json
     Add-Result 'PHP のバージョン' ($info.version -eq $ExpectedVersion) $info.version

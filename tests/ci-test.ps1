@@ -12,6 +12,8 @@
       new-8.5.13       8.5.13 版のインストーラーで新しく入れる（tests\installer-test.ps1）
       new-8.2.12       8.2.12 版のインストーラーで新しく入れる
       official-8.5.13  公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する
+      rebuilt-8.5.13   Apache Friends が作り直した公式の XAMPP 8.5.13（tools\pins.ps1 の Rebuild。Apache と MariaDB は入れ替え先と
+                       同じ版）を、8.5.13 版のインストーラーで更新する（すでに新しい部品はそのままにすることを確かめる）
       official-8.2.12  公式の XAMPP 8.2.12 の zip を展開し、8.5.13 版のインストーラーが断ることと、8.2.12 版で更新できることを確かめる
       scripts-8.5.13   公式の XAMPP 8.5.13 を、更新スクリプト（update-xampp.bat と同じ処理）で更新する
       scripts-8.2.12   公式の XAMPP 8.2.12 の zip を展開し、更新スクリプトで更新する
@@ -33,7 +35,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('export-8.5.13', 'new-8.5.13', 'new-8.2.12', 'official-8.5.13', 'official-8.2.12', 'scripts-8.5.13', 'scripts-8.2.12', 'previous-8.5.13', 'previous-8.2.12')]
+    [ValidateSet('export-8.5.13', 'new-8.5.13', 'new-8.2.12', 'official-8.5.13', 'rebuilt-8.5.13', 'official-8.2.12', 'scripts-8.5.13', 'scripts-8.2.12', 'previous-8.5.13', 'previous-8.2.12')]
     [string]$Scenario,
     [string]$DistDir,
     [string]$PreviousDir,
@@ -58,11 +60,12 @@ $Scenarios = [ordered]@{
     'new-8.5.13'      = @{ Order = 1; Description = '8.5.13 版のインストーラーで新しく入れる' }
     'new-8.2.12'      = @{ Order = 2; Description = '8.2.12 版のインストーラーで新しく入れる' }
     'official-8.5.13' = @{ Order = 3; Description = '公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント）' }
-    'official-8.2.12' = @{ Order = 4; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、8.2.12 版のインストーラーで更新する（8.5.13 版のインストーラーは更新を断り、何も変えない）' }
-    'scripts-8.5.13'  = @{ Order = 5; Description = '公式の XAMPP 8.5.13 を、更新スクリプトで更新する' }
-    'scripts-8.2.12'  = @{ Order = 6; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、更新スクリプトで更新する' }
-    'previous-8.5.13' = @{ Order = 7; Description = '前のリリースの 8.5.13 版のインストーラーで入れた XAMPP を、8.5.13 版のインストーラーで更新する' }
-    'previous-8.2.12' = @{ Order = 8; Description = '前のリリースの 8.2.12 版のインストーラーで入れた XAMPP を、8.2.12 版のインストーラーで更新する' }
+    'rebuilt-8.5.13'  = @{ Order = 4; Description = 'Apache Friends が作り直した公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント。すでに新しい部品はそのままにする）' }
+    'official-8.2.12' = @{ Order = 5; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、8.2.12 版のインストーラーで更新する（8.5.13 版のインストーラーは更新を断り、何も変えない）' }
+    'scripts-8.5.13'  = @{ Order = 6; Description = '公式の XAMPP 8.5.13 を、更新スクリプトで更新する' }
+    'scripts-8.2.12'  = @{ Order = 7; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、更新スクリプトで更新する' }
+    'previous-8.5.13' = @{ Order = 8; Description = '前のリリースの 8.5.13 版のインストーラーで入れた XAMPP を、8.5.13 版のインストーラーで更新する' }
+    'previous-8.2.12' = @{ Order = 9; Description = '前のリリースの 8.2.12 版のインストーラーで入れた XAMPP を、8.2.12 版のインストーラーで更新する' }
 }
 
 function Find-Setup([string]$Dir, [string]$Base) {
@@ -73,8 +76,15 @@ function Find-Setup([string]$Dir, [string]$Base) {
     return $found[0].FullName
 }
 
-function Get-OfficialFile([string]$Base) {
+# 公式の XAMPP の配布物（-Rebuild を付けると、Apache Friends の作り直し版）
+function Get-OfficialFile([string]$Base, [switch]$Rebuild) {
     $info = $XamppBases[$Base].Download
+    if ($Rebuild) {
+        if (-not $XamppBases[$Base].ContainsKey('Rebuild')) {
+            throw "XAMPP $Base の作り直し版（tools\pins.ps1 の Rebuild）がありません。"
+        }
+        $info = $XamppBases[$Base].Rebuild
+    }
     $folder = $downloads
     if ($info.File -like '*.exe') {
         $folder = Join-Path $downloads 'official'
@@ -112,6 +122,13 @@ try {
             $config.Steps = @('Official', 'Export')
             $config.OfficialInstaller = Get-OfficialFile $base
             $config.ExportName = "xampp-windows-x64-$base-installed.zip"
+        }
+        '^rebuilt-' {
+            # Apache Friends の作り直し版。すでに新しい部品（Apache、MariaDB など）はそのままにして、入れ替えの要るものだけを入れ替える
+            $config.Steps = @('Official', 'Update')
+            $config.OfficialInstaller = Get-OfficialFile $base -Rebuild
+            $config.UpdateSetup = Find-Setup $DistDir $base
+            $config.UpdateArgs = @{ Base = $base; ExpectUninstall = 'Absent' }
         }
         '^new-' {
             $config.Steps = @('InstallerTest')

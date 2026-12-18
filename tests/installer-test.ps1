@@ -27,6 +27,7 @@ param(
     [string]$Base = '8.2.12',
     [string]$ExpectedVersion,
     [string]$ExpectedApacheVersion,
+    [string]$ExpectedOpenSslVersion,
     [string]$ExpectedMariaDbVersion,
     [string]$ExpectedPhpMyAdminVersion,
     [string]$ExpectedArchiveTarVersion,
@@ -47,6 +48,7 @@ if (-not $InstallDir) { $InstallDir = Join-Path $repoRoot 'work\installtest\xamp
 $expected = Get-ExpectedVersion $repoRoot $Base
 if (-not $ExpectedVersion) { $ExpectedVersion = $expected.Php }
 if (-not $ExpectedApacheVersion) { $ExpectedApacheVersion = $expected.Apache }
+if (-not $ExpectedOpenSslVersion) { $ExpectedOpenSslVersion = $expected.OpenSsl }
 if (-not $ExpectedMariaDbVersion) { $ExpectedMariaDbVersion = $expected.MariaDb }
 if (-not $ExpectedPhpMyAdminVersion) { $ExpectedPhpMyAdminVersion = $expected.PhpMyAdmin }
 if (-not $ExpectedArchiveTarVersion) { $ExpectedArchiveTarVersion = $expected.ArchiveTar }
@@ -202,7 +204,8 @@ try {
 
     Write-Host '==> tests\smoke-test.ps1 -XamppDir'
     $smoke = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'smoke-test.ps1'), '-XamppDir', $InstallDir, '-ExpectHardened',
-        '-ExpectedVersion', $ExpectedVersion, '-ExpectedApacheVersion', $ExpectedApacheVersion, '-ExpectedMariaDbVersion', $ExpectedMariaDbVersion,
+        '-ExpectedVersion', $ExpectedVersion, '-ExpectedApacheVersion', $ExpectedApacheVersion, '-ExpectedOpenSslVersion', $ExpectedOpenSslVersion,
+        '-ExpectedMariaDbVersion', $ExpectedMariaDbVersion,
         '-ExpectedPhpMyAdminVersion', $ExpectedPhpMyAdminVersion, '-ExpectedArchiveTarVersion', $ExpectedArchiveTarVersion, '-ExpectedCaBundleSha256', $ExpectedCaBundleSha256)
     $smoke.Output -split "`n" | Where-Object { $_ -match '^\s+\[(OK|NG)\]' } | ForEach-Object { Write-Host "  $_" }
     $summary = @($smoke.Output -split "`n" | Where-Object { $_ -match '項目' } | Select-Object -Last 1)
