@@ -7,18 +7,16 @@
     結果は -OutDir に書き出し（summary.json と各手順のログ）、問題があれば終了コード 1 で終わります。
     C:\xampp に XAMPP を入れるため、GitHub Actions の中でだけ動きます。
 
-    確認（-Scenario）:
-      export-8.5.13    公式の XAMPP 8.5.13 のインストーラーで C:\xampp に入れ、zip に書き出す（ビルドに使う。確認ではない）
-      new-8.5.13       8.5.13 版のインストーラーで新しく入れる（tests\installer-test.ps1）
-      new-8.2.12       8.2.12 版のインストーラーで新しく入れる
-      official-8.5.13  公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する
+    確認（-Scenario。<版> は tools\pins.ps1 の $XamppBases の版）:
+      export-<版>      公式の XAMPP のインストーラー（8.6.0、8.5.13）で C:\xampp に入れ、zip に書き出す（ビルドに使う。確認ではない）
+      new-<版>         その版のインストーラーで新しく入れる（tests\installer-test.ps1）
+      official-<版>    公式の XAMPP を、その版のインストーラーで更新する
       rebuilt-8.5.13   Apache Friends が作り直した公式の XAMPP 8.5.13（tools\pins.ps1 の Rebuild。Apache と MariaDB は入れ替え先と
                        同じ版）を、8.5.13 版のインストーラーで更新する（すでに新しい部品はそのままにすることを確かめる）
-      official-8.2.12  公式の XAMPP 8.2.12 の zip を展開し、8.5.13 版のインストーラーが断ることと、8.2.12 版で更新できることを確かめる
-      scripts-8.5.13   公式の XAMPP 8.5.13 を、更新スクリプト（update-xampp.bat と同じ処理）で更新する
-      scripts-8.2.12   公式の XAMPP 8.2.12 の zip を展開し、更新スクリプトで更新する
-      previous-8.5.13  前のリリースの 8.5.13 版のインストーラーで入れた XAMPP を、新しい 8.5.13 版で更新する
-      previous-8.2.12  前のリリースの 8.2.12 版のインストーラーで入れた XAMPP を、新しい 8.2.12 版で更新する
+      official-8.2.12  公式の XAMPP 8.2.12 の zip を展開し、別の系列のインストーラーが断ることと、8.2.12 版で更新できることを確かめる
+      scripts-<版>     公式の XAMPP を、更新スクリプト（update-xampp.bat と同じ処理）で更新する
+      previous-<版>    前のリリースのその版のインストーラーで入れた XAMPP を、新しいインストーラーで更新する
+                       （前のリリースにその版のインストーラーがなければ、省略したことを summary.json に書いて終わる）
 
     更新の確認（official、scripts、previous）では、tests\smoke-test.ps1 -ApplyUpdate が、更新の前に元の MariaDB に
     データを書き込んで強制終了させ、更新後に移行されたことと、-Restore で更新前と同じに戻ることも確かめます。
@@ -35,7 +33,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('export-8.5.13', 'new-8.5.13', 'new-8.2.12', 'official-8.5.13', 'rebuilt-8.5.13', 'official-8.2.12', 'scripts-8.5.13', 'scripts-8.2.12', 'previous-8.5.13', 'previous-8.2.12')]
+    [ValidateSet('export-8.6.0', 'export-8.5.13', 'new-8.6.0', 'new-8.5.13', 'new-8.2.12', 'official-8.6.0', 'official-8.5.13', 'rebuilt-8.5.13', 'official-8.2.12',
+        'scripts-8.6.0', 'scripts-8.5.13', 'scripts-8.2.12', 'previous-8.6.0', 'previous-8.5.13', 'previous-8.2.12')]
     [string]$Scenario,
     [string]$DistDir,
     [string]$PreviousDir,
@@ -56,16 +55,37 @@ $downloads = Join-Path $repoRoot 'downloads'
 
 # 確かめること（Order はリリースノートに書く順）
 $Scenarios = [ordered]@{
+    'export-8.6.0'    = @{ Order = 0; Description = '公式の XAMPP 8.6.0 を入れて書き出す' }
     'export-8.5.13'   = @{ Order = 0; Description = '公式の XAMPP 8.5.13 を入れて書き出す' }
-    'new-8.5.13'      = @{ Order = 1; Description = '8.5.13 版のインストーラーで新しく入れる' }
-    'new-8.2.12'      = @{ Order = 2; Description = '8.2.12 版のインストーラーで新しく入れる' }
-    'official-8.5.13' = @{ Order = 3; Description = '公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント）' }
-    'rebuilt-8.5.13'  = @{ Order = 4; Description = 'Apache Friends が作り直した公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント。すでに新しい部品はそのままにする）' }
-    'official-8.2.12' = @{ Order = 5; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、8.2.12 版のインストーラーで更新する（8.5.13 版のインストーラーは更新を断り、何も変えない）' }
-    'scripts-8.5.13'  = @{ Order = 6; Description = '公式の XAMPP 8.5.13 を、更新スクリプトで更新する' }
-    'scripts-8.2.12'  = @{ Order = 7; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、更新スクリプトで更新する' }
-    'previous-8.5.13' = @{ Order = 8; Description = '前のリリースの 8.5.13 版のインストーラーで入れた XAMPP を、8.5.13 版のインストーラーで更新する' }
-    'previous-8.2.12' = @{ Order = 9; Description = '前のリリースの 8.2.12 版のインストーラーで入れた XAMPP を、8.2.12 版のインストーラーで更新する' }
+    'new-8.6.0'       = @{ Order = 1; Description = '8.6.0 版のインストーラーで新しく入れる' }
+    'new-8.5.13'      = @{ Order = 2; Description = '8.5.13 版のインストーラーで新しく入れる' }
+    'new-8.2.12'      = @{ Order = 3; Description = '8.2.12 版のインストーラーで新しく入れる' }
+    'official-8.6.0'  = @{ Order = 4; Description = '公式の XAMPP 8.6.0 を、8.6.0 版のインストーラーで更新する（サイレント）' }
+    'official-8.5.13' = @{ Order = 5; Description = '公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント）' }
+    'rebuilt-8.5.13'  = @{ Order = 6; Description = 'Apache Friends が作り直した公式の XAMPP 8.5.13 を、8.5.13 版のインストーラーで更新する（サイレント。すでに新しい部品はそのままにする）' }
+    'official-8.2.12' = @{ Order = 7; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、8.2.12 版のインストーラーで更新する（別の系列のインストーラーは更新を断り、何も変えない）' }
+    'scripts-8.6.0'   = @{ Order = 8; Description = '公式の XAMPP 8.6.0 を、更新スクリプトで更新する' }
+    'scripts-8.5.13'  = @{ Order = 9; Description = '公式の XAMPP 8.5.13 を、更新スクリプトで更新する' }
+    'scripts-8.2.12'  = @{ Order = 10; Description = '公式の XAMPP 8.2.12 の zip を展開した XAMPP を、更新スクリプトで更新する' }
+    'previous-8.6.0'  = @{ Order = 11; Description = '前のリリースの 8.6.0 版のインストーラーで入れた XAMPP を、8.6.0 版のインストーラーで更新する' }
+    'previous-8.5.13' = @{ Order = 12; Description = '前のリリースの 8.5.13 版のインストーラーで入れた XAMPP を、8.5.13 版のインストーラーで更新する' }
+    'previous-8.2.12' = @{ Order = 13; Description = '前のリリースの 8.2.12 版のインストーラーで入れた XAMPP を、8.2.12 版のインストーラーで更新する' }
+}
+
+# 確認を省略したことを summary.json に書く（前のリリースにその版のインストーラーがないときなど）
+function Write-SkippedSummary([string]$Reason) {
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    $summary = [ordered]@{
+        Scenario    = $Scenario
+        Order       = $Scenarios[$Scenario].Order
+        Description = $Scenarios[$Scenario].Description
+        Ok          = $true
+        Skipped     = $true
+        Reason      = $Reason
+        Steps       = @()
+    }
+    [IO.File]::WriteAllText((Join-Path $OutDir 'summary.json'), (ConvertTo-Json -InputObject $summary -Depth 5), (New-Object Text.UTF8Encoding($false)))
+    Write-Host "$($Scenario): 省略しました（$Reason）" -ForegroundColor Yellow
 }
 
 function Find-Setup([string]$Dir, [string]$Base) {
@@ -136,7 +156,8 @@ try {
             $config.InstallerTestArgs = @{ Base = $base }
         }
         '^(official|scripts)-' {
-            if ($base -eq '8.5.13') {
+            # 公式の配布物がインストーラーなら入れ、zip なら展開する
+            if ($XamppBases[$base].Download.File -like '*.exe') {
                 $config.Steps = @('Official')
                 $config.OfficialInstaller = Get-OfficialFile $base
             } else {
@@ -156,6 +177,10 @@ try {
             $config.Steps += 'Update'
         }
         '^previous-' {
+            if (@(Get-ChildItem -LiteralPath $PreviousDir -Filter "xampp-$base-*-setup.exe" -File -ErrorAction SilentlyContinue).Count -eq 0) {
+                Write-SkippedSummary "前のリリースに XAMPP $base 版のインストーラーがないため"
+                exit 0
+            }
             $config.Steps = @('BaseSetup', 'Update')
             $config.BaseSetup = Find-Setup $PreviousDir $base
             $config.UpdateSetup = Find-Setup $DistDir $base

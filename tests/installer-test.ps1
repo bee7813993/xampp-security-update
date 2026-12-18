@@ -23,7 +23,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
     [string]$InstallDir,
-    [ValidateSet('8.2.12', '8.5.13')]
+    [ValidateSet('8.2.12', '8.5.13', '8.6.0')]
     [string]$Base = '8.2.12',
     [string]$ExpectedVersion,
     [string]$ExpectedApacheVersion,

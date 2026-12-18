@@ -90,18 +90,28 @@ try {
     foreach ($file in @(Get-ChildItem -LiteralPath $TestDir -Recurse -Filter 'summary.json' -File)) {
         $tests += [IO.File]::ReadAllText($file.FullName) | ConvertFrom-Json
     }
-    $expected = @('new-8.5.13', 'new-8.2.12', 'official-8.5.13', 'official-8.2.12', 'scripts-8.5.13', 'scripts-8.2.12')
-    # 公式の XAMPP の作り直し版からの更新（tools\pins.ps1 の Rebuild があるもの）
-    $expected += @($XamppBases.Keys | Where-Object { $XamppBases[$_].ContainsKey('Rebuild') } | ForEach-Object { "rebuilt-$_" })
-    if ($PreviousTag) {
-        $expected += 'previous-8.5.13', 'previous-8.2.12'
+    # もとにする版ごとの確認（新しく入れる、公式の XAMPP の更新、更新スクリプト）と、作り直し版からの更新（tools\pins.ps1 の
+    # Rebuild があるもの）、前のリリースからの更新（前のリリースにその版がなければ、省略したことが書かれている）
+    $expected = @()
+    foreach ($base in $XamppBases.Keys) {
+        $expected += "new-$base", "official-$base", "scripts-$base"
+        if ($XamppBases[$base].ContainsKey('Rebuild')) {
+            $expected += "rebuilt-$base"
+        }
+        if ($PreviousTag) {
+            $expected += "previous-$base"
+        }
     }
     foreach ($name in $expected) {
         $found = @($tests | Where-Object { $_.Scenario -eq $name })
         if ($found.Count -ne 1 -or -not $found[0].Ok) {
             throw "確認 $name に合格していません。"
         }
-        Write-Info "$($name): 合格"
+        if ($found[0].PSObject.Properties['Skipped'] -and $found[0].Skipped) {
+            Write-Info "$($name): 省略（$($found[0].Reason)）"
+        } else {
+            Write-Info "$($name): 合格"
+        }
     }
 
     $pins = Get-PinsAtRef $Sha

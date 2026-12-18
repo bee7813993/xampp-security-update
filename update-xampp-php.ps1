@@ -6,7 +6,7 @@
     php.net が配布している公式の Windows 版 PHP（スレッドセーフ版、x64）を用意して SHA-256 を照合し、
     XAMPP の php フォルダに上書きします。php.ini や PEAR など、XAMPP 独自のファイルはそのまま残ります。
 
-      - PHP 8.2 系（XAMPP 8.2.x）と 8.5 系（XAMPP 8.5.x）は、それぞれの系列の入れ替え先の版にする
+      - PHP 8.2 系（XAMPP 8.2.x）、8.5 系（XAMPP 8.5.x）、8.6 系（XAMPP 8.6.x）は、それぞれの系列の入れ替え先の版にする
         （修正された脆弱性は、$Releases の Fixes と README を参照）
       - PHP 8.3 / 8.4 系は入れ替えない。下の $FixedVersions の版以降なら下の追加の更新だけを行い、
         それより古ければ止まる（公式の XAMPP の最新版に更新してください）
@@ -110,6 +110,16 @@ $Releases = @{
         )
         Fixes   = 'CVE-2026-129474、CVE-2026-129496 など。最新の修正は 8.5.14 までの修正（https://www.php.net/ChangeLog-8.php#8.5.14）'
     }
+    '8.6' = @{
+        Version = '8.6.1'
+        File    = 'php-8.6.1-Win32-vs18-x64.zip'
+        Sha256  = 'b58fccc4c81ef0e147a8e25f737a37911febdb8ace76408d3f0c867d849256a6'
+        Urls    = @(
+            'https://downloads.php.net/~windows/releases/php-8.6.1-Win32-vs18-x64.zip'
+            'https://downloads.php.net/~windows/releases/archives/php-8.6.1-Win32-vs18-x64.zip'
+        )
+        Fixes   = 'CVE-2026-128988、CVE-2026-151113、CVE-2026-150630 など'
+    }
 }
 # 入れ替えない系列で、2026 年 11 月の脆弱性が修正された最初の版
 $FixedVersions = @{
@@ -122,18 +132,17 @@ $VcRedistUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 # バックアップの中で、apache\bin から退避したファイルと追加した DLL の一覧を置くフォルダ
 $ApacheBackupName = '_apache_bin'
 
-# XAMPP の PEAR（php\pear。PHP の include_path に入っている）の Archive_Tar。SHA-256 は pear.php.net の配布物から求めた値
-# （中の Tar.php は GitHub の pear/Archive_Tar のタグ 1.6.0 と同じで、配布物の package.xml の MD5 とも一致する）。
+# XAMPP の PEAR（php\pear。PHP の include_path に入っている）の Archive_Tar。PEAR は終了し、PHP 8.6 に対応した 1.6.1 は
+# pear.php.net では配布されていないため、GitHub の pear/Archive_Tar のタグ 1.6.1 のアーカイブ（中の Archive_Tar-1.6.1\Archive\Tar.php
+# を使う）を取得する。SHA-256 は取得したアーカイブから求めた値（中の Tar.php はタグ 1.6.1 の Tar.php と同じ）。Date は
+# package.xml の日付（Time は package.xml にないので 00:00:00）。1.6.0 は PHP 8.6 で読み込むたびに非推奨の警告が出る。
 $ArchiveTar = @{
-    Version = '1.6.0'
-    Date    = '2025-07-19'
-    Time    = '14:50:47'
-    File    = 'Archive_Tar-1.6.0.tgz'
-    Sha256  = 'F856095F64BB3FFA44F870202FFCA8F4E6ECEEF3CB74674F12BE3362FAAFA7D3'
-    Urls    = @(
-        'https://pear.php.net/get/Archive_Tar-1.6.0.tgz'
-        'https://download.pear.php.net/package/Archive_Tar-1.6.0.tgz'
-    )
+    Version = '1.6.1'
+    Date    = '2026-08-19'
+    Time    = '00:00:00'
+    File    = 'Archive_Tar-1.6.1.tar.gz'
+    Sha256  = 'A62E81657A7863E592DB4C81D803C35058B0E1629551886F192BA7345C20A730'
+    Urls    = @('https://github.com/pear/Archive_Tar/archive/refs/tags/1.6.1.tar.gz')
 }
 # php.ini の curl.cainfo と openssl.cafile が指す CA バンドル。curl.se が Mozilla のデータから作っているもので、
 # SHA-256 は curl.se が公開している値。Known は、XAMPP に同梱のものと、このスクリプトの以前の版が入れたものの

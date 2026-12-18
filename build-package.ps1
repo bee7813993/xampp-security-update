@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    公式の XAMPP（8.2.12 か 8.5.13）の部品を更新した、XAMPP 一式の zip を作ります（手元で使う用）。
+    公式の XAMPP（8.6.0、8.5.13、8.2.12）の部品を更新した、XAMPP 一式の zip を作ります（手元で使う用）。
 
 .DESCRIPTION
     1. もとにする XAMPP を用意する
@@ -19,7 +19,7 @@
     work\stage-<版> は build-installer.ps1 がインストーラーを作るときにも使います。
 
 .PARAMETER Base
-    もとにする XAMPP の版（8.2.12 か 8.5.13）。
+    もとにする XAMPP の版（8.6.0、8.5.13、8.2.12）。
 
 .PARAMETER BaseZip
     もとにする XAMPP の zip。8.5.13 では必須です（公式のインストーラーで入れたものを書き出した zip）。
@@ -40,7 +40,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('8.2.12', '8.5.13')]
+    [ValidateSet('8.2.12', '8.5.13', '8.6.0')]
     [string]$Base,
     [string]$BaseZip,
     [string]$DownloadDir,
@@ -77,6 +77,13 @@ $Bases = @{
         # MD5（b88f4fd2d775effe560a75957fd41502）と一致したもの（SHA-256 は C23B2963...4CBBA7E640）を使う
         File   = $null
         Expect = @{ Php = '8.5.13'; Apache = '2.4.71'; MariaDb = '10.11.19' }
+    }
+    '8.6.0'  = @{
+        Label  = 'xampp-windows-x64-8.6.0-2-VS18'
+        # 公式のインストーラー（xampp-windows-x64-8.6.0-2-VS18-installer.exe。tools\pins.ps1 の $XamppBases の Download）で
+        # 入れたものを書き出した zip を使う
+        File   = $null
+        Expect = @{ Php = '8.6.0'; Apache = '2.4.72'; MariaDb = '10.11.20' }
     }
 }
 # 公式のインストーラーが作り、公式の zip にはないもの（XAMPP のフォルダからの相対パス）。アンインストーラー、

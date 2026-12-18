@@ -6,10 +6,26 @@
 #>
 
 # もとにする公式の XAMPP。Official は、公式の配布物に入っている部品の版（README とリリースノートの表、試験に使う）。
-# PhpSupportEnd は php.net による PHP の系列のセキュリティサポートの期限。
-# 8.5.13 が今の公式の最新版で、インストーラーのおすすめ（先に書いたものを先に表示する）
+# PhpSupportEnd は php.net による PHP の系列のセキュリティサポートの期限。新しい版から順に書き、先に書いたものを先に表示する。
+# Recommended を付けたものが、インストーラーのおすすめ
 $XamppBases = [ordered]@{
+    '8.6.0'  = @{
+        PhpSeries     = '8.6'
+        PhpSupportEnd = '2030-12-31'
+        MariaDbSeries = '10.11'
+        Official      = [ordered]@{
+            Php = '8.6.0'; Apache = '2.4.72'; OpenSsl = '3.5.10'; MariaDb = '10.11.20'; PhpMyAdmin = '5.2.3'; ArchiveTar = '1.4.0'; CaBundle = '2026-11-05'
+        }
+        # 公式はインストーラーだけを配布している（Apache Friends が公開している MD5 は 4411462d4294bca82f55a9e206624180、
+        # SHA-1 は 88e800affd9096e24095d5cde1a6baf0fcbc54c3）
+        Download      = @{
+            File   = 'xampp-windows-x64-8.6.0-2-VS18-installer.exe'
+            Sha256 = '7224D4D9A38B296D668A306E4C26C4D045CF9D24C32B5AC9ACE4FAD57EBFDC1F'
+            Urls   = @('https://downloads.sourceforge.net/project/xampp/XAMPP%20Windows/8.6.0/xampp-windows-x64-8.6.0-2-VS18-installer.exe')
+        }
+    }
     '8.5.13' = @{
+        Recommended   = $true
         PhpSeries     = '8.5'
         PhpSupportEnd = '2029-12-31'
         MariaDbSeries = '10.11'
@@ -47,6 +63,16 @@ $XamppBases = [ordered]@{
             Urls   = @('https://downloads.sourceforge.net/project/xampp/XAMPP%20Windows/8.2.12/xampp-windows-x64-8.2.12-0-VS16.zip')
         }
     }
+}
+
+# インストーラーのおすすめ（$XamppBases の Recommended。なければ先頭のもの）
+function Get-RecommendedBase {
+    foreach ($base in $XamppBases.Keys) {
+        if ($XamppBases[$base].ContainsKey('Recommended') -and $XamppBases[$base].Recommended) {
+            return $base
+        }
+    }
+    return @($XamppBases.Keys)[0]
 }
 
 # ピンの置き場所（スクリプトと、その中の変数）

@@ -1081,7 +1081,7 @@ function Get-ComponentLink([string]$Key, [string]$Base, $Pins) {
         'Apache' { return '[Apache 2.4 の脆弱性の一覧](https://httpd.apache.org/security/vulnerabilities_24.html)、[Apache Lounge の変更履歴](https://www.apachelounge.com/Changelog-2.4.html)' }
         'MariaDb' { return Get-ReadmeValue "MariaDb:$($info.MariaDbSeries):Notes" $Pins }
         'PhpMyAdmin' { $v = $Pins.PhpMyAdmin.Version; return "[phpMyAdmin $v](https://www.phpmyadmin.net/files/$v/)、[セキュリティ情報](https://www.phpmyadmin.net/security/)" }
-        'ArchiveTar' { $v = $Pins.ArchiveTar.Version; return "[Archive_Tar $v](https://pear.php.net/package/Archive_Tar/download/$v)" }
+        'ArchiveTar' { $v = $Pins.ArchiveTar.Version; return "[Archive_Tar $v](https://github.com/pear/Archive_Tar/releases/tag/$v)" }
         'CaBundle' { return '[curl.se](https://curl.se/docs/caextract.html)' }
     }
     return ''
@@ -1222,7 +1222,7 @@ function Compare-Pins($Old, $New) {
     }
     if ($Old.ArchiveTar.File -ne $New.ArchiveTar.File -or $Old.ArchiveTar.Sha256 -ne $New.ArchiveTar.Sha256) {
         $changes += [pscustomobject]@{ Key = 'ArchiveTar'; Series = ''; Label = 'PEAR の Archive_Tar'; From = $Old.ArchiveTar.Version; To = $New.ArchiveTar.Version
-            Link = '[Archive_Tar](https://pear.php.net/package/Archive_Tar)' }
+            Link = "[Archive_Tar $($New.ArchiveTar.Version)](https://github.com/pear/Archive_Tar/releases/tag/$($New.ArchiveTar.Version))" }
     }
     if ($Old.CaBundle.File -ne $New.CaBundle.File -or $Old.CaBundle.Sha256 -ne $New.CaBundle.Sha256) {
         $changes += [pscustomobject]@{ Key = 'CaBundle'; Series = ''; Label = 'CA バンドル'; From = "$($Old.CaBundle.Version) 版"; To = "$($New.CaBundle.Version) 版"
@@ -1544,6 +1544,9 @@ function Get-BaseTable([string]$Base, $Pins) {
 function Get-TestLine($Summaries) {
     $lines = @()
     foreach ($summary in @($Summaries | Sort-Object Order)) {
+        if ($summary.PSObject.Properties['Skipped'] -and $summary.Skipped) {
+            continue
+        }
         $counts = @($summary.Steps | ForEach-Object { if ($_.Detail -match '（(\d+) 項目）') { [int]$Matches[1] } })
         $result = 'すべて問題なし'
         if ($counts.Count -gt 0) {
@@ -1567,7 +1570,7 @@ function New-ReleaseNotes {
         [string]$RunnerOs
     )
     $baseList = Join-JapaneseList @($XamppBases.Keys | ForEach-Object { "XAMPP $_" })
-    $newest = @($XamppBases.Keys)[0]
+    $recommended = Get-RecommendedBase
     $sb = New-Object Text.StringBuilder
     $add = { param([string]$Line) [void]$sb.Append($Line + "`n") }
 
@@ -1645,7 +1648,7 @@ function New-ReleaseNotes {
     & $add '| --- | --- |'
     foreach ($base in $XamppBases.Keys) {
         $note = '（PHP {0} が必要な場合）' -f $XamppBases[$base].PhpSeries
-        if ($base -eq $newest) {
+        if ($base -eq $recommended) {
             $note = '（おすすめ）'
         }
         & $add ('| `{0}` | 公式の XAMPP {1} をもとに、{2} などを更新したもの{3} |' -f (Get-SetupFileName $base $Pins), $base, (Join-JapaneseList (Get-UpdatedComponent $base $Pins)), $note)
@@ -1687,9 +1690,9 @@ function New-ReleaseNotes {
         $endDate = [datetime]::ParseExact($end, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $today = [DateTimeOffset]::UtcNow.ToOffset($Jst).Date
         if ($endDate -lt $today) {
-            & $add ('- PHP {0} 系のサポートは {1}に終わりました。XAMPP {2} 版の PHP は、これ以上更新されません。XAMPP {3} 版への移行を検討してください。' -f $XamppBases[$base].PhpSeries, (Format-JapaneseDate $end), $base, $newest)
+            & $add ('- PHP {0} 系のサポートは {1}に終わりました。XAMPP {2} 版の PHP は、これ以上更新されません。XAMPP {3} 版への移行を検討してください。' -f $XamppBases[$base].PhpSeries, (Format-JapaneseDate $end), $base, $recommended)
         } elseif (($endDate - $today).TotalDays -le 366) {
-            & $add ('- PHP {0} 系のサポートは {1}で終わります。それ以降は修正版が出ないため、XAMPP {2} 版への移行を検討してください。' -f $XamppBases[$base].PhpSeries, (Format-JapaneseDate $end), $newest)
+            & $add ('- PHP {0} 系のサポートは {1}で終わります。それ以降は修正版が出ないため、XAMPP {2} 版への移行を検討してください。' -f $XamppBases[$base].PhpSeries, (Format-JapaneseDate $end), $recommended)
         }
     }
     & $add '- XAMPP は開発用の環境です。インターネットには公開しないでください。'

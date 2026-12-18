@@ -1,5 +1,5 @@
-﻿; XAMPP for Windows（8.2.12 か 8.5.13）の部品を更新したものを入れるインストーラー（非公式）。
-; インストール先に同じ系列の XAMPP（8.2.12 版は PHP 8.2 系、8.5.13 版は PHP 8.5 系）があるときは、新しく入れずに、
+﻿; XAMPP for Windows（8.6.0、8.5.13、8.2.12）の部品を更新したものを入れるインストーラー（非公式）。
+; インストール先に同じ系列の XAMPP（8.6.0 版は PHP 8.6 系、8.5.13 版は PHP 8.5 系、8.2.12 版は PHP 8.2 系）があるときは、新しく入れずに、
 ; 同梱の更新スクリプト（update-xampp.ps1）でその XAMPP を更新する（htdocs、設定、データベースのデータは残す）。
 ; build-installer.ps1 が ISCC.exe に次の値を渡してコンパイルする。
 ;   StageDir           部品ごとに分けたファイル（core、mariadb、phpmyadmin の各フォルダ）
@@ -8,6 +8,7 @@
 ;   AppGuid            AppId の GUID（XAMPP の版ごとに別の製品として登録する）
 ;   XamppVersion       もとにした XAMPP の版（例: 8.5.13）
 ;   PhpSeries          更新できる XAMPP の PHP の系列（例: 8.5）
+;   SeriesGuide        別の系列の XAMPP を指定されたときの案内（例: PHP 8.6 系の XAMPP は XAMPP 8.6.0 版、PHP 8.5 系の …）
 ;   AppVersion         表示用のバージョン（例: 8.5.13-php8.5.13-apache2.4.72-mariadb10.11.20）
 ;   PhpVersion, ApacheVersion, MariaDbVersion, PhpMyAdminVersion
 ;   FileVersion        セットアップ自体のファイルバージョン（数字 4 つ）
@@ -201,7 +202,7 @@ begin
   if GetVersionText(AddBackslash(Dir) + 'php\php8ts.dll', 2) <> '{#PhpSeries}' then
   begin
     Result := 'このインストーラーで更新できるのは、PHP {#PhpSeries} 系の XAMPP（XAMPP {#PhpSeries}.x）です。このフォルダの XAMPP は PHP ' + Php + ' です。' + #13#10#13#10 +
-      'PHP 8.2 系の XAMPP は XAMPP 8.2.12 版、PHP 8.5 系の XAMPP は XAMPP 8.5.13 版のインストーラーで更新できます。' +
+      '{#SeriesGuide}のインストーラーで更新できます。' +
       'それ以外の XAMPP は、別のフォルダに新しく入れてください。';
     Exit;
   end;

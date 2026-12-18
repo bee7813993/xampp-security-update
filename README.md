@@ -1,20 +1,33 @@
 # XAMPP セキュリティ更新（非公式）
 
-XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正した新しいものに入れ替えるための更新スクリプトとインストーラーです。公式の最新版の XAMPP 8.5.13 と、XAMPP 8.2.12 に対応しています。PHP、Apache Lounge、MariaDB などで修正版が出ると、GitHub Actions が自動で新しいリリースを作って公開します（[自動リリース](#自動リリース)）。
+XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正した新しいものに入れ替えるための更新スクリプトとインストーラーです。公式の XAMPP 8.6.0（最新版）、8.5.13、8.2.12 に対応しています。PHP、Apache Lounge、MariaDB などで修正版が出ると、GitHub Actions が自動で新しいリリースを作って公開します（[自動リリース](#自動リリース)）。
 
 > [!IMPORTANT]
 > Apache Friends（XAMPP の開発元）による公式の配布物ではありません。XAMPP の公式版が更新されるまでのつなぎとしてお使いください。
 
 ## 入れ替える部品
 
-### XAMPP 8.5.13（公式の最新版）
+### XAMPP 8.6.0（公式の最新版）
+
+<!-- auto:components 8.6.0 -->
+| 部品 | XAMPP 8.6.0 | 更新後 | 主な理由 |
+| --- | --- | --- | --- |
+| PHP | 8.6.0 | 8.6.1 | 2026 年 12 月の 15 件の脆弱性（PHP の Apache モジュールの CVE-2026-151113 / CVE-2026-150630、CVE-2026-128988 など。critical 5 件を含む） |
+| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性。1.6.0 までは PHP 8.6 で非推奨の警告が出る |
+| CA バンドル（PHP が証明書の検証に使う） | 2026-11-05 版 | 2026-12-03 版 | curl.se の最新版 |
+| Apache | 2.4.72（OpenSSL 3.5.10） | 入れ替えない | 最新版 |
+| MariaDB | 10.11.20 | 入れ替えない | 最新版 |
+| phpMyAdmin | 5.2.3 | 入れ替えない | 最新版 |
+<!-- /auto:components -->
+
+### XAMPP 8.5.13
 
 <!-- auto:components 8.5.13 -->
 | 部品 | XAMPP 8.5.13 | 更新後 | 主な理由 |
 | --- | --- | --- | --- |
 | Apache | 2.4.71（OpenSSL 3.5.9） | 2.4.72（OpenSSL 3.5.10） | 2.4.72 で修正された 14 件の脆弱性（critical 1 件を含む） |
 | MariaDB | 10.11.19 | 10.11.20 | 10.11.20 で修正された 13 件の脆弱性（CVSS は最大 7.5） |
-| PEAR の Archive_Tar | 1.4.0 | 1.6.0 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性。1.4.0 は PHP 8.5 では読み込むと Fatal error になり、使えない |
+| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性。1.4.0 は PHP 8.5 では読み込むと Fatal error になり、使えない<!--auto-->（最新: [Archive_Tar 1.6.1](https://github.com/pear/Archive_Tar/releases/tag/1.6.1)）<!--/auto--> |
 | CA バンドル（PHP が証明書の検証に使う） | 2026-11-05 版 | 2026-12-03 版 | curl.se の最新版 |
 | PHP | 8.5.13 | 8.5.14 | <!--auto-->[8.5.14 までの修正](https://www.php.net/ChangeLog-8.php#8.5.14)<!--/auto--> |
 | phpMyAdmin | 5.2.3 | 入れ替えない | 最新版 |
@@ -29,7 +42,7 @@ XAMPP for Windows の Apache、PHP、MariaDB などを、脆弱性を修正し�
 | Apache | 2.4.58（OpenSSL 3.1.3） | 2.4.72（OpenSSL 3.5.10） | 2.4.59〜2.4.72 で修正された多数の脆弱性、OpenSSL 3.1 のサポート終了 |
 | MariaDB | 10.4.32 | 11.4.14 | 10.4 のサポート終了（2024 年 6 月）。11.4 は長期サポート版（2029 年 5 月まで） |
 | phpMyAdmin | 5.2.1 | 5.2.3 | 5.2.2 で修正された XSS などの脆弱性（PMASA-2025-1〜3） |
-| PEAR の Archive_Tar | 1.4.0 | 1.6.0 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性 |
+| PEAR の Archive_Tar | 1.4.0 | 1.6.1 | CVE-2020-36193（実際の攻撃が確認されている）などの脆弱性<!--auto-->（最新: [Archive_Tar 1.6.1](https://github.com/pear/Archive_Tar/releases/tag/1.6.1)）<!--/auto--> |
 | CA バンドル（PHP が証明書の検証に使う） | 2022-04-26 版 | 2026-12-03 版 | その後に信頼されなくなったルート証明書が残り、新しいルート証明書がない |
 <!-- /auto:components -->
 
@@ -79,13 +92,15 @@ Apache Friends は、公式の XAMPP を作り直しています（インスト�
 
 | 状況 | 使うもの |
 | --- | --- |
-| これから XAMPP を入れる | [インストーラー](#インストーラー)（XAMPP 8.5.13 版。PHP 8.2 が必要な場合は 8.2.12 版） |
+| これから XAMPP を入れる | [インストーラー](#インストーラー)（XAMPP 8.5.13 版。PHP 8.6 が必要な場合は 8.6.0 版、PHP 8.2 が必要な場合は 8.2.12 版） |
+| すでに XAMPP 8.6.x を使っている | XAMPP 8.6.0 版の[インストーラー](#既存の-xampp-をインストーラーで更新する)で、その XAMPP のフォルダを指定する（または[更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)） |
 | すでに XAMPP 8.5.x を使っている | XAMPP 8.5.13 版の[インストーラー](#既存の-xampp-をインストーラーで更新する)で、その XAMPP のフォルダを指定する（または[更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)） |
 | すでに XAMPP 8.2.x を使っている | XAMPP 8.2.12 版の[インストーラー](#既存の-xampp-をインストーラーで更新する)で、その XAMPP のフォルダを指定する（または[更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)） |
 
 - インストーラーでの更新と更新スクリプト（`update-xampp.bat`）は、同じ処理です。インストーラーは、更新に使う公式の配布物も同梱しているので、インターネットにつながっていなくても更新できます。
+- XAMPP 8.6.x（<!--v:Php:8.6-->8.6.1<!--/v--> より前）では、PHP も <!--v:Php:8.6-->8.6.1<!--/v--> に入れ替えます。
 - XAMPP 8.5.x（<!--v:Php:8.5-->8.5.14<!--/v--> より前）では、PHP も <!--v:Php:8.5-->8.5.14<!--/v--> に入れ替えます。
-- XAMPP 8.3.x / 8.4.x は、更新スクリプトでだけ更新できます。PHP は入れ替えません（PHP が 2026 年 11 月の修正版の <!--v:PhpFixed:8.3-->8.3.37<!--/v--> / <!--v:PhpFixed:8.4-->8.4.28<!--/v--> 以降であることだけを確かめます）。Apache、MariaDB などの更新はできますが、動作は XAMPP 8.5.13 と 8.2.12 でだけ確かめています。
+- XAMPP 8.3.x / 8.4.x は、更新スクリプトでだけ更新できます。PHP は入れ替えません（PHP が 2026 年 11 月の修正版の <!--v:PhpFixed:8.3-->8.3.37<!--/v--> / <!--v:PhpFixed:8.4-->8.4.28<!--/v--> 以降であることだけを確かめます）。Apache、MariaDB などの更新はできますが、動作は XAMPP 8.6.0、8.5.13、8.2.12 でだけ確かめています。
 - XAMPP 8.0 / 8.1 系（PHP 8.0 / 8.1）は、PHP 本体のサポートが終わっていて修正版が出ないため対象外です。新しい XAMPP に移行するか、インストーラーで別のフォルダに入れ直してください。
 
 ## 既存の XAMPP を更新スクリプトで更新する
@@ -109,13 +124,14 @@ update-xampp.bat -XamppDir D:\tools\xampp
 | ファイル | 使う XAMPP | 入手先 |
 | --- | --- | --- |
 | <!--v:Apache:File-->`httpd-2.4.72-261209-Win64-VS18.zip`<!--/v--> | すべて | [Apache Lounge](https://www.apachelounge.com/download/) |
-| <!--v:MariaDb:10.11:File-->`mariadb-10.11.20-winx64.zip`<!--/v--> | 8.5.x（MariaDB 10.11） | [MariaDB](https://mariadb.org/download/) |
+| <!--v:MariaDb:10.11:File-->`mariadb-10.11.20-winx64.zip`<!--/v--> | 8.6.x / 8.5.x（MariaDB 10.11） | [MariaDB](https://mariadb.org/download/) |
 | <!--v:CaBundle:File-->`cacert-2026-12-03.pem`<!--/v--> | すべて | [curl.se](https://curl.se/docs/caextract.html) |
+| <!--v:Php:8.6:File-->`php-8.6.1-Win32-vs18-x64.zip`<!--/v--> | 8.6.x（<!--v:Php:8.6-->8.6.1<!--/v--> より前） | [php.net](https://www.php.net/downloads.php?os=windows) |
 | <!--v:Php:8.5:File-->`php-8.5.14-Win32-vs17-x64.zip`<!--/v--> | 8.5.x（<!--v:Php:8.5-->8.5.14<!--/v--> より前） | [php.net](https://www.php.net/downloads.php?os=windows) |
 | <!--v:Php:8.2:File-->`php-8.2.37-Win32-vs16-x64.zip`<!--/v--> | 8.2.x | [php.net](https://www.php.net/downloads.php?os=windows) |
 | <!--v:MariaDb:11.4:File-->`mariadb-11.4.14-winx64.zip`<!--/v--> | 8.2.x（MariaDB 10.4） | [MariaDB](https://mariadb.org/download/) |
 | <!--v:PhpMyAdmin:File-->`phpMyAdmin-5.2.3-all-languages.zip`<!--/v--> | phpMyAdmin が <!--v:PhpMyAdmin-->5.2.3<!--/v--> より古いもの（8.2.x など） | [phpMyAdmin](https://www.phpmyadmin.net/downloads/) |
-| <!--v:ArchiveTar:File-->`Archive_Tar-1.6.0.tgz`<!--/v--> | すべて | [PEAR](https://pear.php.net/package/Archive_Tar/download) |
+| <!--v:ArchiveTar:File-->`Archive_Tar-1.6.1.tar.gz`<!--/v--> | すべて | [GitHub](https://github.com/pear/Archive_Tar/releases)（タグのアーカイブ） |
 
 以前の版のこのスクリプトで更新した場合や、公式の zip を手作業で上書きして部品を新しくしている場合も、このスクリプトを実行してください。足りない DLL の追加、Archive_Tar と CA バンドルの更新、弱い証明書の作り直しを含め、必要なものだけを行います。
 
@@ -127,13 +143,14 @@ update-xampp.bat -XamppDir D:\tools\xampp
 | --- | --- |
 | 8.2 系 | <!--v:Php:8.2-->8.2.37<!--/v--> に入れ替える |
 | 8.5 系 | <!--v:Php:8.5-->8.5.14<!--/v--> より前なら <!--v:Php:8.5-->8.5.14<!--/v--> に入れ替える |
+| 8.6 系 | <!--v:Php:8.6-->8.6.1<!--/v--> より前なら <!--v:Php:8.6-->8.6.1<!--/v--> に入れ替える |
 | 8.3 / 8.4 系 | 入れ替えない。<!--v:PhpFixed:8.3-->8.3.37<!--/v--> / <!--v:PhpFixed:8.4-->8.4.28<!--/v--> より前なら、何もせずに止まる（公式の XAMPP の最新版に更新してください） |
 
 1. php.net から公式の PHP（スレッドセーフ版、x64）を取得し、php.net が公開している SHA-256 と照合します。一致しないファイルは使いません。
 2. XAMPP の `php` フォルダを `php_backup_<元のバージョン>_<日時>` にバックアップします。
 3. 新しい PHP のファイルを `php` フォルダに上書きします。`php.ini`、PEAR など XAMPP 独自のファイルはそのまま残ります。
 4. `apache\bin` の DLL をそろえます。XAMPP は、Apache から PHP の拡張を読み込めるよう、拡張が使う DLL の一部（ICU、libsasl、libssh2 など）を `apache\bin` にもコピーしています。これらを新しい PHP のものに更新し、`apache\bin` に足りない依存 DLL（curl 拡張が使う `brotlidec.dll` など）を追加します。これをしないと、Apache 上で curl 拡張などを読み込めません。
-5. PEAR の Archive_Tar が古ければ <!--v:ArchiveTar-->1.6.0<!--/v--> にします（pear.php.net の配布物の SHA-256 を照合し、`Archive\Tar.php` と PEAR の登録情報を書き換えます）。
+5. PEAR の Archive_Tar が古ければ <!--v:ArchiveTar-->1.6.1<!--/v--> にします（PEAR は終了したため、GitHub の pear/Archive_Tar のタグのアーカイブを取得して SHA-256 を照合し、`Archive\Tar.php` と PEAR の登録情報を書き換えます）。
 6. CA バンドル（`apache\bin\curl-ca-bundle.crt`）が XAMPP に同梱の古いもの（または、このスクリプトの以前の版が入れたもの）なら、curl.se が Mozilla のデータから作っている <!--v:CaBundle-->2026-12-03<!--/v--> 版にします（curl.se が公開している SHA-256 と照合します）。自分で CA を足したものなど、変更されている場合は置き換えません。
 7. `php.ini` に `session.upload_progress.enabled = Off` を追加します。PHP2Shell の公式のアドバイザリーは、アップロード進捗の機能を使っていないなら、修正版にしたあとも無効にしておくことを勧めています。使っている場合は `-NoHarden` を付けて実行してください（`update-xampp.bat -NoHarden` でもかまいません）。
 8. `php.exe` と `httpd.exe -t` で、PHP と Apache が起動できることを確かめます。
@@ -215,6 +232,7 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 
 | インストーラー | 中身 | 更新できる XAMPP |
 | --- | --- | --- |
+| <!--v:Setup:8.6.0-->`xampp-8.6.0-php8.6.1-apache2.4.72-mariadb10.11.20-setup.exe`<!--/v--> | 公式の XAMPP 8.6.0 をもとに、<!--v:Setup:8.6.0:Updated-->PHP<!--/v--> などを更新したもの（PHP 8.6 が必要な場合） | XAMPP 8.6.x（PHP 8.6 系） |
 | <!--v:Setup:8.5.13-->`xampp-8.5.13-php8.5.14-apache2.4.72-mariadb10.11.20-setup.exe`<!--/v--> | 公式の XAMPP 8.5.13 をもとに、<!--v:Setup:8.5.13:Updated-->PHP、Apache、MariaDB<!--/v--> などを更新したもの（おすすめ） | XAMPP 8.5.x（PHP 8.5 系） |
 | <!--v:Setup:8.2.12-->`xampp-8.2.12-php8.2.37-apache2.4.72-mariadb11.4.14-setup.exe`<!--/v--> | XAMPP 8.2.12 をもとに、<!--v:Setup:8.2.12:Updated-->PHP、Apache、MariaDB、phpMyAdmin<!--/v--> などを更新したもの（PHP 8.2 が必要な場合） | XAMPP 8.2.x（PHP 8.2 系） |
 
@@ -227,11 +245,11 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 
 | 部品 | 内容 |
 | --- | --- |
-| 必須 | Apache <!--v:Apache-->2.4.72<!--/v-->、PHP（<!--v:Php:8.5-->8.5.14<!--/v--> か <!--v:Php:8.2-->8.2.37<!--/v-->）、XAMPP コントロールパネル、ダッシュボードなど |
+| 必須 | Apache <!--v:Apache-->2.4.72<!--/v-->、PHP（<!--v:Php:8.6-->8.6.1<!--/v-->、<!--v:Php:8.5-->8.5.14<!--/v--> か <!--v:Php:8.2-->8.2.37<!--/v-->）、XAMPP コントロールパネル、ダッシュボードなど |
 | 選択 | MariaDB（<!--v:MariaDb:10.11-->10.11.20<!--/v--> か <!--v:MariaDb:11.4-->11.4.14<!--/v-->）、phpMyAdmin <!--v:PhpMyAdmin-->5.2.3<!--/v--> |
 | 入らない | Perl、Tomcat、FileZilla Server、Mercury Mail、Webalizer、fake sendmail（サポートが終わっているか古いため）、PHP の enchant 拡張 |
 
-- 2 つのインストーラーは別の製品として登録されるので、別のフォルダに並べて入れることもできます。
+- 3 つのインストーラーは別の製品として登録されるので、別のフォルダに並べて入れることもできます。
 - 管理者権限は必須ではありません。自分だけにインストールした場合は、インストール先を、インストールしたユーザー・SYSTEM・Administrators だけが変更できるようにします（`C:\` の直下に作ったフォルダは、既定では同じ PC のほかのユーザーも変更できるため）。すべてのユーザー向けにインストールした場合は、共用を前提に、継承したアクセス権のままにします。
 - HTTPS 用の証明書は、インストールのときにこの PC だけの鍵で作ります。
 - XAMPP の初期設定から次の点を変えています。元に戻すときは、`apache\conf\httpd.conf`、`apache\conf\extra\httpd-xampp.conf`、`mysql\bin\my.ini` の「xampp-security-update installer」と書いたコメントの箇所と、`php\php.ini` の `extension=zip` を編集してください。
@@ -250,7 +268,7 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 - 行うことは [更新スクリプト](#既存の-xampp-を更新スクリプトで更新する)（`update-xampp.bat`）と同じです。部品ごとにバックアップ（`php_backup_*` など）を取ってから入れ替え、MariaDB のデータは新しい版に移行します。すでに新しい部品はそのままにします。
 - htdocs、設定（`php.ini`、`httpd.conf`、`my.ini` など）、データベースのデータは残します。設定を変えるのは更新スクリプトと同じもの（PHP を入れ替えるときに `php.ini` に `session.upload_progress.enabled = Off` を加えるなど）だけで、[新しく入れる](#新しく入れる)場合の初期設定の変更（zip 拡張を含む）は加えません。
 - 更新の記録は、XAMPP のフォルダの `xampp-security-update\update-<日時>.log` に残ります。更新前に戻すときは、同じフォルダの `update-xampp.bat -Restore` を実行します。
-- 更新できるのは同じ系列の XAMPP だけです（8.5.13 版は XAMPP 8.5.x、8.2.12 版は XAMPP 8.2.x）。ほかの XAMPP のフォルダを指定すると、何も変えずに止まります。
+- 更新できるのは同じ系列の XAMPP だけです（8.6.0 版は XAMPP 8.6.x、8.5.13 版は XAMPP 8.5.x、8.2.12 版は XAMPP 8.2.x）。ほかの XAMPP のフォルダを指定すると、何も変えずに止まります。
 - 公式の XAMPP など、このインストーラー以外で入れた XAMPP を更新した場合は、このインストーラーのアンインストーラーを登録しません（その XAMPP は、元の方法でアンインストールしてください）。このインストーラーで入れた XAMPP を更新した場合は、登録を新しい版にします。
 - サイレントインストール（`/VERYSILENT /SUPPRESSMSGBOXES /DIR=C:\xampp`）でも更新できます。更新に失敗した場合、セットアップは終了コード 10 で終わります。
 
@@ -288,7 +306,8 @@ MariaDB を元に戻すと、更新したあとに追加・変更したデータ
 .\build-installer.ps1 -Base 8.2.12
 .\tests\smoke-test.ps1 -Zip .\downloads\xampp-windows-x64-8.2.12-0-VS16.zip -ApplyUpdate
 
-# XAMPP 8.5.13 版（公式のインストーラーをサンドボックスに入れて書き出し、それをもとにする）
+# XAMPP 8.6.0 版と 8.5.13 版（公式のインストーラーをサンドボックスに入れて書き出し、それをもとにする。8.6.0 版も同じ手順で、
+# インストーラーは xampp-windows-x64-8.6.0-2-VS18-installer.exe、-Base は 8.6.0）
 .\tests\sandbox-test.ps1 -Steps VcRedist, Official, Export -RunDir .\work\sandbox\official `
     -OfficialInstaller .\downloads\official\xampp-windows-x64-8.5.13-0-VS17-installer.exe `
     -VcRedist .\downloads\vcredist\vc_redist.x64.exe -ExportName xampp-windows-x64-8.5.13-0-VS17-installed.zip
@@ -331,9 +350,9 @@ Windows サンドボックスの中では、セットアップの画面の日本
    - 自動で入れ替えるのは、今と同じ系列の新しい版で、上流で公開されてから 24 時間たったものだけです。ファイルは上流が公開している SHA-256 と照合します。
    - Apache と MariaDB は、新しい zip が Visual C++ ランタイムから読み込む関数が、今の zip より増えていないことも確かめます（増えていると、インストーラーなどが確かめるランタイムの版を見直す必要があるため）。Apache は、同梱の OpenSSL の系列が変わらないことも確かめます。
    - 入れ替えるものがあれば、更新スクリプトのピンと README の版を書き換えて、`auto-release/<タグ>` ブランチに commit します。
-2. ビルドする（`tools\build-release.ps1`）: 新しい Windows に公式の XAMPP 8.5.13 を入れて書き出し、2 つの一式とインストーラー、更新スクリプトの zip を作り、MariaDB と phpMyAdmin のソースコードを取得します。
-3. 確かめる（`tests\ci-test.ps1`）: 次のことを、それぞれ別の新しい Windows で確かめます。新しく入れる（8.5.13 版、8.2.12 版）、公式の XAMPP 8.5.13 と 8.2.12 をインストーラーで更新する（8.2.12 では、8.5.13 版が断ることも）、Apache Friends が作り直した公式の XAMPP 8.5.13 をインストーラーで更新する（すでに新しい部品はそのままにすることも）、公式の XAMPP を更新スクリプトで更新する、前のリリースのインストーラーで入れた XAMPP を更新する。
-4. 公開する（`tools\publish-release.ps1`）: すべて合格したら、main をそのブランチまで進め、Apache を入れ替えた場合はミラーのリリースを作ってから、`xampp-8.5.13-8.2.12-<日付>` のタグでリリースを公開して Latest にし、前のリリースの先頭に新しいリリースへの案内を足します。
+2. ビルドする（`tools\build-release.ps1`）: 公式の XAMPP 8.6.0 と 8.5.13 を、それぞれ新しい Windows に入れて書き出し、3 つの一式とインストーラー、更新スクリプトの zip を作り、MariaDB と phpMyAdmin のソースコードを取得します。
+3. 確かめる（`tests\ci-test.ps1`）: 次のことを、それぞれ別の新しい Windows で確かめます。新しく入れる（8.6.0 版、8.5.13 版、8.2.12 版）、公式の XAMPP 8.6.0、8.5.13、8.2.12 をインストーラーで更新する（8.2.12 では、別の系列のインストーラーが断ることも）、Apache Friends が作り直した公式の XAMPP 8.5.13 をインストーラーで更新する（すでに新しい部品はそのままにすることも）、公式の XAMPP を更新スクリプトで更新する、前のリリースのインストーラーで入れた XAMPP を更新する。
+4. 公開する（`tools\publish-release.ps1`）: すべて合格したら、main をそのブランチまで進め、Apache を入れ替えた場合はミラーのリリースを作ってから、`xampp-8.6.0-8.5.13-8.2.12-<日付>` のタグでリリースを公開して Latest にし、前のリリースの先頭に新しいリリースへの案内を足します。
 
 次のものは自動では入れ替えず、`auto-release` ラベルの Issue で知らせます。公式の XAMPP の新しい版と作り直し版（Apache Friends のダウンロードページの Windows 版の表で調べ、`tools\pins.ps1` の `ReviewedBuild` より新しい作り直しを知らせます）、phpMyAdmin の新しい系列、PEAR の Archive_Tar（PEAR は終了したため、GitHub の pear/Archive_Tar のリリースで調べます）、PHP の系列のサポート終了、上流のビルドの作り方（Visual Studio の版）の変化、同じファイル名のまま SHA-256 が変わったもの、上記の確認で問題が見つかったもの。上流を調べられないときと、自動リリースが途中で失敗したときも Issue で知らせます。
 
@@ -351,10 +370,10 @@ Windows サンドボックスの中では、セットアップの画面の日本
 | --- | --- | --- |
 | XAMPP（コントロールパネルなどのツール） | GNU GPL v2 | インストール先の `src` フォルダ |
 | Apache HTTP Server <!--v:Apache-->2.4.72<!--/v-->（Apache Lounge の Windows 版） | Apache License 2.0（同梱のライブラリは各ライセンス） | [httpd.apache.org](https://httpd.apache.org/download.cgi)、[Apache Lounge](https://www.apachelounge.com/) |
-| PHP <!--v:Php:8.5-->8.5.14<!--/v--> / <!--v:Php:8.2-->8.2.37<!--/v-->（php.net の Windows 版） | PHP License（同梱のライブラリは各ライセンス） | [php.net](https://www.php.net/downloads.php) |
+| PHP <!--v:Php:8.6-->8.6.1<!--/v--> / <!--v:Php:8.5-->8.5.14<!--/v--> / <!--v:Php:8.2-->8.2.37<!--/v-->（php.net の Windows 版） | PHP License（同梱のライブラリは各ライセンス） | [php.net](https://www.php.net/downloads.php) |
 | MariaDB <!--v:MariaDb:10.11-->10.11.20<!--/v--> / <!--v:MariaDb:11.4-->11.4.14<!--/v--> | GNU GPL v2 | Releases の <!--v:MariaDb:10.11:Source-->`mariadb-10.11.20.tar.gz`<!--/v-->、<!--v:MariaDb:11.4:Source-->`mariadb-11.4.14.tar.gz`<!--/v--> |
 | phpMyAdmin <!--v:PhpMyAdmin-->5.2.3<!--/v--> | GNU GPL v2 | Releases の <!--v:PhpMyAdmin:Source-->`phpMyAdmin-5.2.3-source.tar.xz`<!--/v--> |
-| PEAR の Archive_Tar <!--v:ArchiveTar-->1.6.0<!--/v--> | BSD License | [pear.php.net](https://pear.php.net/package/Archive_Tar)、[GitHub](https://github.com/pear/Archive_Tar) |
+| PEAR の Archive_Tar <!--v:ArchiveTar-->1.6.1<!--/v--> | BSD License | [pear.php.net](https://pear.php.net/package/Archive_Tar)、[GitHub](https://github.com/pear/Archive_Tar) |
 | CA バンドル（curl.se が Mozilla のデータから作成） | Mozilla Public License 2.0 | [curl.se](https://curl.se/docs/caextract.html)、[Mozilla の certdata.txt](https://hg.mozilla.org/mozilla-central/file/tip/security/nss/lib/ckfw/builtins/certdata.txt) |
 
 PHP の Windows 版に同梱されている LGPL の DLL（enchant 拡張と glib）は、インストーラーに含めていません。

@@ -296,7 +296,13 @@ try {
         # 公式の XAMPP: 系列の新しい版（もとにする 2 つの系列のそれぞれ）、新しい系列、もとにする版の作り直し、関係のない古い系列
         $xamppPatch = Step-Version $newest 1
         $xamppMinor = '{0}.{1}.0' -f ($newest -split '\.')[0], ([int]($newest -split '\.')[1] + 1)
-        $xamppOlder = '{0}.{1}.30' -f ($newest -split '\.')[0], ([int]($newest -split '\.')[1] - 1)
+        # もとにする版のどれとも違う、古い系列（8.6.0、8.5.13、8.2.12 なら 8.4）
+        $baseSeries = @($XamppBases.Keys | ForEach-Object { Get-SeriesText $_ })
+        $olderMinor = [int]($newest -split '\.')[1] - 1
+        while ($olderMinor -gt 0 -and $baseSeries -contains ('{0}.{1}' -f ($newest -split '\.')[0], $olderMinor)) {
+            $olderMinor--
+        }
+        $xamppOlder = '{0}.{1}.30' -f ($newest -split '\.')[0], $olderMinor
         $otherBase = @($XamppBases.Keys)[-1]
         $otherPatch = Step-Version $otherBase 1
         $rebuild = (Get-ReviewedXamppBuild $newest) + 1

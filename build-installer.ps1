@@ -30,7 +30,7 @@
     また、新しく入れる場合は php.ini の zip 拡張を有効にします（ZipArchive を使うアプリのため）。
 
 .PARAMETER Base
-    もとにする XAMPP の版（8.2.12 か 8.5.13）。build-package.ps1 の -Base と同じものを指定します。
+    もとにする XAMPP の版（8.6.0、8.5.13、8.2.12）。build-package.ps1 の -Base と同じものを指定します。
 
 .PARAMETER Iscc
     Inno Setup の ISCC.exe。省略すると、よくあるインストール先から探します。
@@ -42,7 +42,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('8.2.12', '8.5.13')]
+    [ValidateSet('8.2.12', '8.5.13', '8.6.0')]
     [string]$Base,
     [string]$Iscc,
     [string]$WorkDir,
@@ -63,6 +63,7 @@ if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot 'dist' }
 $Installers = @{
     '8.2.12' = @{ AppGuid = 'BB7364E5-EE3F-4445-8B9B-B8B60ACC0445' }
     '8.5.13' = @{ AppGuid = 'B9498663-4B8D-4B84-BD12-371116791948' }
+    '8.6.0'  = @{ AppGuid = '95FB95FE-8E60-43FC-B68E-4D33363A7768' }
 }
 # MariaDB の系列ごとのサポート期限
 $MariaDbSupport = @{
@@ -326,6 +327,8 @@ try {
         "/DStageDir=$parts"
         "/DUpdateKitDir=$(Join-Path $parts 'update')"
         "/DPhpSeries=$phpSeries"
+        # 別の系列の XAMPP を指定されたときの案内（「PHP 8.6 系の XAMPP は XAMPP 8.6.0 版、…」）
+        "/DSeriesGuide=$((@($XamppBases.Keys | ForEach-Object { 'PHP {0} 系の XAMPP は XAMPP {1} 版' -f $XamppBases[$_].PhpSeries, $_ })) -join '、')"
         "/DNoticeFile=$notice"
         "/DAppGuid=$($Installers[$Base].AppGuid)"
         "/DXamppVersion=$Base"

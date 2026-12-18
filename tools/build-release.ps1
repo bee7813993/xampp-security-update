@@ -1,11 +1,12 @@
 ﻿<#
 .SYNOPSIS
-    自動リリースのビルド: 2 つの XAMPP 一式とインストーラー、更新スクリプトの zip、ソースコードを作り、-OutDir にまとめます。
+    自動リリースのビルド: XAMPP 一式とインストーラー（もとにする版ごと）、更新スクリプトの zip、ソースコードを作り、-OutDir にまとめます。
 
 .DESCRIPTION
     1. 更新スクリプトが使う公式の配布物（ピンのファイル）と、もとにする公式の XAMPP を downloads に用意する（SHA-256 を照合）
-    2. 公式の XAMPP 8.5.13 のインストーラーで C:\xampp に入れて zip に書き出す（tests\ci-test.ps1 -Scenario export-8.5.13）
-    3. build-package.ps1 と build-installer.ps1 で、8.5.13 版と 8.2.12 版の一式とインストーラーを作る
+    2. 公式がインストーラーだけを配布している版（8.6.0、8.5.13）は、別の Windows で入れて書き出した zip（tests\ci-test.ps1
+       -Scenario export-<版>。ワークフローの export の段階）を -ExportDir から使う
+    3. build-package.ps1 と build-installer.ps1 で、もとにする版ごとに一式とインストーラーを作る
     4. 更新スクリプトの zip、MariaDB と phpMyAdmin のソースコード、SHA256SUMS.txt、build-info.json（公開の段階が読む）を書き出す
     5. Apache のミラーのリリースがまだなければ、Apache Lounge の zip とチェックサムを mirror フォルダに写す
 
@@ -16,6 +17,9 @@
 
 .PARAMETER Iscc
     Inno Setup の ISCC.exe（tools\ci-setup.ps1 -InnoSetup が入れたもの）。
+
+.PARAMETER ExportDir
+    公式の XAMPP を入れて書き出した zip（xampp-windows-x64-<版>-installed.zip）のあるフォルダ。
 #>
 [CmdletBinding()]
 param(
@@ -23,6 +27,8 @@ param(
     [string]$Tag,
     [Parameter(Mandatory = $true)]
     [string]$Iscc,
+    [Parameter(Mandatory = $true)]
+    [string]$ExportDir,
     [string]$OutDir
 )
 
@@ -110,14 +116,18 @@ try {
         }
     }
 
-    $exportDir = Join-Path $RepoRoot 'work\ci\export-8.5.13'
-    Invoke-RepoScript 'tests\ci-test.ps1' @('-Scenario', 'export-8.5.13', '-OutDir', $exportDir)
-    $baseZip = Join-Path $exportDir 'xampp-windows-x64-8.5.13-installed.zip'
-
-    Invoke-RepoScript 'build-package.ps1' @('-Base', '8.5.13', '-BaseZip', $baseZip)
-    Invoke-RepoScript 'build-installer.ps1' @('-Base', '8.5.13', '-Iscc', $Iscc)
-    Invoke-RepoScript 'build-package.ps1' @('-Base', '8.2.12')
-    Invoke-RepoScript 'build-installer.ps1' @('-Base', '8.2.12', '-Iscc', $Iscc)
+    foreach ($base in $XamppBases.Keys) {
+        if ($XamppBases[$base].Download.File -like '*.exe') {
+            $baseZip = Join-Path $ExportDir "xampp-windows-x64-$base-installed.zip"
+            if (-not (Test-Path -LiteralPath $baseZip)) {
+                throw "公式の XAMPP $base を書き出した zip がありません: $baseZip"
+            }
+            Invoke-RepoScript 'build-package.ps1' @('-Base', $base, '-BaseZip', $baseZip)
+        } else {
+            Invoke-RepoScript 'build-package.ps1' @('-Base', $base)
+        }
+        Invoke-RepoScript 'build-installer.ps1' @('-Base', $base, '-Iscc', $Iscc)
+    }
 
     Write-Step 'リリースのファイルをまとめる'
     $files = @()
