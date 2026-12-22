@@ -1,5 +1,5 @@
 # 上流（php.net、Apache Lounge、MariaDB、phpMyAdmin、curl.se）で新しい版が出たら、更新スクリプトの入れ替え先を書き換え、
-# 2 つのインストーラーと更新スクリプトをビルドし、使い捨ての Windows で確かめてから、リリースを公開する。
+# もとにする版ごとのインストーラーと更新スクリプトをビルドし、使い捨ての Windows で確かめてから、リリースを公開する。
 # 詳しくは README の「自動リリース」を参照。
 name: 自動リリース
 
@@ -17,9 +17,9 @@ on:
           - rebuild
         default: auto
       min_age_hours:
-        description: '上流で公開されてから待つ時間（時間）'
-        type: number
-        default: 24
+        description: '上流で公開されてから待つ時間（時間）。空なら、ふだんの設定と同じ'
+        type: string
+        required: false
   # ci/ で始まるブランチに push すると、そのブランチで dry-run を行う（ワークフローの変更を試すため）
   push:
     branches:
@@ -64,11 +64,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode || 'auto' }}
-          # inputs.min_age_hours の 0 は式の中では偽になるので、文字列にしてから選ぶ
-          MIN_AGE_HOURS: ${{ github.event_name == 'push' && '0' || github.event_name == 'workflow_dispatch' && format('{0}', inputs.min_age_hours) || '24' }}
+          # 上流で公開されてから待つ時間。手で動かしたときの入力、リポジトリ変数の順に選び、どちらも空なら ci-check.ps1 の既定値を使う
+          # （入力は文字列なので、0 は空と区別される）。ci/ のブランチの dry-run では待たない
+          MIN_AGE_HOURS: ${{ github.event_name == 'push' && '0' || inputs.min_age_hours || vars.AUTO_RELEASE_MIN_AGE_HOURS }}
         run: |
           [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
-          .\tools\ci-check.ps1 -Mode $env:MODE -MinAgeHours ([int]$env:MIN_AGE_HOURS)
+          $options = @{ Mode = $env:MODE }
+          if ($env:MIN_AGE_HOURS) { $options.MinAgeHours = $env:MIN_AGE_HOURS }
+          .\tools\ci-check.ps1 @options
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

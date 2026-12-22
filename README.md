@@ -348,8 +348,8 @@ Windows サンドボックスの中では、セットアップの画面の日本
 
 `.github\workflows\auto-release.yml` が 6 時間ごとに上流の新しい版を調べ、自動で入れ替えてよいものがあれば、ビルド、確認、公開までを行います。
 
-1. 上流を調べる（`tools\ci-check.ps1`）: php.net（PHP 8.5 系、8.2 系）、Apache Lounge（同じ版の作り直しを含む）、MariaDB（10.11 系、11.4 系）、phpMyAdmin（5.2 系）、curl.se（CA バンドル）の最新版を調べます。
-   - 自動で入れ替えるのは、今と同じ系列の新しい版で、上流で公開されてから 24 時間たったものだけです。ファイルは上流が公開している SHA-256 と照合します。
+1. 上流を調べる（`tools\ci-check.ps1`）: php.net（PHP 8.6 系、8.5 系、8.2 系）、Apache Lounge（同じ版の作り直しを含む）、MariaDB（10.11 系、11.4 系）、phpMyAdmin（5.2 系）、curl.se（CA バンドル）の最新版を調べます。
+   - 自動で入れ替えるのは、今と同じ系列の新しい版で、上流で公開されてから 24 時間（既定）たったものだけです。待つ時間は、リポジトリ変数 `AUTO_RELEASE_MIN_AGE_HOURS`（GitHub の Settings → Secrets and variables → Actions → Variables）で変えられます。ファイルは上流が公開している SHA-256 と照合します。
    - Apache と MariaDB は、新しい zip が Visual C++ ランタイムから読み込む関数が、今の zip より増えていないことも確かめます（増えていると、インストーラーなどが確かめるランタイムの版を見直す必要があるため）。Apache は、同梱の OpenSSL の系列が変わらないことも確かめます。
    - 入れ替えるものがあれば、更新スクリプトのピンと README の版を書き換えて、`auto-release/<タグ>` ブランチに commit します。
 2. ビルドする（`tools\build-release.ps1`）: 公式の XAMPP 8.6.0 と 8.5.13 を、それぞれ新しい Windows に入れて書き出し、3 つの一式とインストーラー、更新スクリプトの zip を作り、MariaDB と phpMyAdmin のソースコードを取得します。
@@ -359,7 +359,7 @@ Windows サンドボックスの中では、セットアップの画面の日本
 次のものは自動では入れ替えず、`auto-release` ラベルの Issue で知らせます。公式の XAMPP の新しい版と作り直し版（Apache Friends のダウンロードページの Windows 版の表で調べ、`tools\pins.ps1` の `ReviewedBuild` より新しい作り直しを知らせます）、phpMyAdmin の新しい系列、PEAR の Archive_Tar（PEAR は終了したため、GitHub の pear/Archive_Tar のリリースで調べます）、PHP の系列のサポート終了、上流のビルドの作り方（Visual Studio の版）の変化、同じファイル名のまま SHA-256 が変わったもの、上記の確認で問題が見つかったもの。上流を調べられないときと、自動リリースが途中で失敗したときも Issue で知らせます。
 
 - 自動のリリースには、main にあるものがそのまま入ります。main は、いつ公開されてもよい状態にしておいてください。
-- 手で動かすときは、Actions の「自動リリース」の Run workflow で、`auto`（新しい版があれば公開まで）、`dry-run`（公開せずに下書きのリリースまで）、`rebuild`（今の版のままビルドと確認だけ）を選びます。`ci/` で始まるブランチに push すると、そのブランチで `dry-run` を行います。
+- 手で動かすときは、Actions の「自動リリース」の Run workflow で、`auto`（新しい版があれば公開まで）、`dry-run`（公開せずに下書きのリリースまで）、`rebuild`（今の版のままビルドと確認だけ）を選びます。待つ時間は、その回だけ変えられます（空ならふだんの設定と同じ、`0` なら待ちません）。`ci/` で始まるブランチに push すると、そのブランチで `dry-run` を行います。
 - GitHub は、60 日間活動のないリポジトリの定期実行を止めます。ワークフローは実行のたびに自分を有効にし直しますが、止まったときは GitHub からメールが届くので、Actions から有効にしてください。
 
 ## ライセンス

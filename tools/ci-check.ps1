@@ -13,6 +13,10 @@
 
     -Local を付けると、Issue を作らず、commit と push もしません（この PC で試すとき。ピンと README は書き換えます）。
 
+.PARAMETER MinAgeHours
+    上流で公開されてから、自動で入れ替えるまで待つ時間（時間）。0 なら待ちません。ここの既定値は、リポジトリ変数
+    AUTO_RELEASE_MIN_AGE_HOURS も、手で動かしたときの入力もない場合に使われます。
+
 .EXAMPLE
     .\tools\ci-check.ps1 -Mode dry-run -Local
 #>
@@ -20,6 +24,7 @@
 param(
     [ValidateSet('auto', 'dry-run', 'rebuild')]
     [string]$Mode = 'auto',
+    [ValidateRange(0, [int]::MaxValue)]
     [int]$MinAgeHours = 24,
     [string]$DownloadDir,
     [string]$PlanFile,
@@ -98,6 +103,7 @@ try {
     }
 
     Write-Step '上流の新しい版を調べる'
+    Write-Info "自動で入れ替えるのは、上流で公開されてから $MinAgeHours 時間たったもの"
     $upstream = Get-UpstreamState $pins $repository
     $plan = Get-UpdatePlan $pins $upstream $MinAgeHours $now
     $plan = Invoke-AutoUpdate $plan $RepoRoot $DownloadDir
